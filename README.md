@@ -4,9 +4,10 @@ Question answering over the Constitution of India that answers only from the tex
 article it used, and says so when the text does not contain the answer. Built evaluation-first:
 every quality claim is a measured number on a fixed, hand-written question set.
 
-> Status: Milestone 1 of 6 done (corpus, keyword retrieval, question set, retrieval metrics);
-> Milestone 2 (dense + hybrid retrieval) is coded and waiting for its embeddings. Plan:
-> [docs/PLAN.md](docs/PLAN.md).
+> Status: Milestone 1 of 6 done (corpus, keyword retrieval, question set, retrieval metrics).
+> Milestones 2 (dense + hybrid retrieval) and 3 (grounded answers, citation and refusal metrics,
+> faithfulness judge) are coded and tested, and wait for embeddings and an LLM API key to produce
+> numbers. Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ## What is here
 
@@ -19,6 +20,11 @@ every quality claim is a measured number on a fixed, hand-written question set.
   and a quote from each article. A test checks every quote really is in its article. One third of
   each type is held out as the `test` split.
 - `nyaya/evaluation.py`, `scripts/eval_retrieval.py`: hit@k, recall@k and MRR per question type.
+- `nyaya/dense.py`, `nyaya/hybrid.py`: dense retrieval over cached embeddings and reciprocal-rank
+  fusion with BM25.
+- `nyaya/answer.py`, `nyaya/answer_eval.py`, `nyaya/judge.py`, `scripts/eval_answers.py`: answers
+  grounded in retrieved passages with article citations and refusals, scored on citation precision
+  and recall, correct refusals, unsupported citations and (LLM-judged) faithfulness.
 - Corpus provenance and known gaps: [data/SOURCE.md](data/SOURCE.md).
 
 ## Keyword retrieval so far (dev split, 88 answerable questions)
@@ -53,4 +59,8 @@ pip install sentence-transformers
 python3 scripts/embed.py --model sentence-transformers/all-MiniLM-L6-v2
 python3 scripts/eval_retrieval.py --retriever dense:all-MiniLM-L6-v2 --split dev
 python3 scripts/eval_retrieval.py --retriever hybrid:all-MiniLM-L6-v2 --split dev
+
+# grounded answers (any OpenAI-compatible endpoint; the key comes from the environment)
+export GROQ_API_KEY=...
+python3 scripts/eval_answers.py --retriever bm25+stem+refs --split dev --judge
 ```

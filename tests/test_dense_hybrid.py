@@ -60,14 +60,19 @@ def test_rrf_rewards_agreement():
 
 
 class Fixed:
-    def __init__(self, name, ranking):
-        self.name, self.ranking = name, ranking
+    """A retriever with a fixed passage ranking."""
 
-    def rank_articles(self, query, depth):
-        return self.ranking[:depth]
+    def __init__(self, name, ranking, ps):
+        self.name, self.ranking, self.ps = name, ranking, {p.id: p for p in ps}
+
+    def search(self, query, k):
+        return [(self.ps[i], 0.0) for i in self.ranking[:k]]
 
 
-def test_hybrid_puts_explicit_references_first():
-    h = HybridRetriever([Fixed("a", ["1", "2"]), Fixed("b", ["2", "3"])], known_articles={"1", "2", "3", "21"})
-    assert h.rank_articles("What about Article 21?", 3) == ["21", "2", "1"]
-    assert h.rank_articles("anything", 2) == ["2", "1"]
+def test_hybrid_fuses_passages_and_puts_explicit_references_first():
+    ps = passages(8)  # passage i belongs to article i // 2
+    h = HybridRetriever([Fixed("a", ["0", "2"], ps), Fixed("b", ["2", "4"], ps)], ps)
+    assert [p.id for p, _ in h.search("anything", 3)] == ["2", "0", "4"]
+    assert h.rank_articles("anything", 2) == ["1", "0"]
+    # "Article 3" -> passages 6 and 7 first
+    assert [p.id for p, _ in h.search("What about Article 3?", 4)] == ["6", "7", "2", "0"]

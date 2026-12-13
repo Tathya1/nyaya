@@ -26,7 +26,7 @@ def make_retriever(name, passages):
         from nyaya.dense import DenseRetriever
         from nyaya.hybrid import HybridRetriever
         dense = DenseRetriever.from_cache(passages, name.split(":", 1)[1])
-        return HybridRetriever([BM25Retriever(passages, stem=True), dense], known_articles={p.article for p in passages})
+        return HybridRetriever([BM25Retriever(passages, stem=True), dense], passages)
     variants = {
         "bm25": dict(),
         "bm25+stem": dict(stem=True),

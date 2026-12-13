@@ -68,3 +68,12 @@ gold articles checked against the corpus; a held-out split is kept for the final
   development VM cannot reach it): `pip install sentence-transformers && python3 scripts/embed.py`
   for all-MiniLM-L6-v2 and bge-small-en-v1.5, then commit embeddings/ and run
   `scripts/eval_retrieval.py --retriever dense:<model>` and `--retriever hybrid:<model>`.
+- M3 code done, numbers pending: grounded answering (`nyaya/answer.py`: JSON replies with
+  `answerable`, `answer`, `citations`; citations outside the shown passages are flagged as
+  unsupported), answer metrics (citation precision/recall, correct refusals, unsupported-citation
+  rate), an LLM faithfulness judge (`nyaya/judge.py`), a stdlib OpenAI-compatible client with
+  retry on 429/5xx, and `scripts/eval_answers.py`, which caches every model reply so runs resume
+  after rate limits. Checked end to end against a local stub server (not a real model, so no
+  numbers from it are reported). Needs a GROQ_API_KEY (or any OpenAI-compatible endpoint) to run:
+  `python3 scripts/eval_answers.py --retriever bm25+stem+refs --split dev --judge`.
+  Still to add: a hand-labelled sample to measure the judge's agreement.

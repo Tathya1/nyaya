@@ -31,15 +31,21 @@ class BM25Retriever:
         self.name = "bm25" + ("+stem" if stem else "") + ("+refs" if follow_refs else "")
         self.index = BM25([p.indexed_text() for p in passages], k1=k1, b=b, stem=stem)
         self.articles = {p.article for p in passages}
+        self.by_article: dict[str, list[int]] = {}
+        for i, p in enumerate(passages):
+            self.by_article.setdefault(p.article, []).append(i)
 
     def search(self, query: str, k: int = 10) -> list[tuple[Passage, float]]:
-        return [(self.passages[i], s) for i, s in self.index.search(query, k)]
+        hits = self.index.search(query, k)
+        if self.follow_refs:
+            # Passages of explicitly named articles first (score inf marks them), then the rest.
+            ref = [i for a in referenced_articles(query) for i in self.by_article.get(a, [])]
+            hits = [(i, float("inf")) for i in ref] + [(i, s) for i, s in hits if i not in set(ref)]
+        return [(self.passages[i], s) for i, s in hits[:k]]
 
     def rank_articles(self, query: str, depth: int = 10) -> list[str]:
         # Over-fetch passages: several passages of one article collapse into one result.
         seen: list[str] = []
-        if self.follow_refs:
-            seen = [a for a in referenced_articles(query) if a in self.articles][:depth]
         for p, _ in self.search(query, depth * 4):
             if p.article not in seen:
                 seen.append(p.article)

@@ -43,3 +43,12 @@ def test_referenced_articles():
     assert referenced_articles("Compare articles 54, 55 and 61") == ["54", "55", "61"]
     assert referenced_articles("art. 243ZT and Art 14") == ["243ZT", "14"]
     assert referenced_articles("How is the President elected?") == []
+
+
+def test_search_puts_referenced_article_passages_first():
+    from nyaya.corpus import build_passages, load_articles
+    from nyaya.retrievers import BM25Retriever
+    r = BM25Retriever(build_passages(load_articles()), stem=True, follow_refs=True)
+    hits = r.search("What does Article 22 say about arrest?", 5)
+    assert [p.article for p, _ in hits[:3]] == ["22", "22", "22"]  # article 22 has three passages
+    assert r.rank_articles("What does Article 22 say about arrest?", 3)[0] == "22"

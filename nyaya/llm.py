@@ -1,0 +1,64 @@
+"""A minimal client for OpenAI-compatible chat-completion APIs (Groq, OpenAI, a llama.cpp server,
+or PrefixGate in front of any of them), using only the standard library."""
+from __future__ import annotations
+
+import json
+import os
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from typing import Protocol
+
+
+@dataclass
+class Completion:
+    text: str
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    seconds: float = 0.0
+
+
+class ChatClient(Protocol):
+    model: str
+
+    def complete(self, messages: list[dict], *, json_mode: bool = False, max_tokens: int = 600) -> Completion: ...
+
+
+class OpenAICompatibleClient:
+    """`base_url` like https://api.groq.com/openai/v1 or http://localhost:8080/v1. The API key comes
+    from `api_key` or the environment variable named by `key_env` (never from source code)."""
+
+    def __init__(self, base_url: str, model: str, api_key: str | None = None, key_env: str = "GROQ_API_KEY",
+                 timeout: float = 60.0, retries: int = 3):
+        self.base_url = base_url.rstrip("/")
+        self.model = model
+        self.api_key = api_key if api_key is not None else os.environ.get(key_env, "")
+        self.timeout, self.retries = timeout, retries
+
+    def complete(self, messages: list[dict], *, json_mode: bool = False, max_tokens: int = 600) -> Completion:
+        body = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": max_tokens}
+        if json_mode:
+            body["response_format"] = {"type": "json_object"}
+        req = urllib.request.Request(
+            self.base_url + "/chat/completions",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {self.api_key}"} if self.api_key else {})},
+        )
+        delay = 2.0
+        for attempt in range(self.retries + 1):
+            t0 = time.time()
+            try:
+                with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                    data = json.loads(r.read())
+                usage = data.get("usage") or {}
+                return Completion(data["choices"][0]["message"]["content"] or "", usage.get("prompt_tokens", 0),
+                                  usage.get("completion_tokens", 0), time.time() - t0)
+            except urllib.error.HTTPError as e:
+                # 429 (rate limit) and 5xx are worth retrying; anything else is a bug in the request.
+                if attempt == self.retries or not (e.code == 429 or e.code >= 500):
+                    raise
+                retry_after = e.headers.get("Retry-After")
+                time.sleep(float(retry_after) if retry_after and retry_after.replace(".", "").isdigit() else delay)
+                delay *= 2
+        raise RuntimeError("unreachable")
