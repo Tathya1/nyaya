@@ -1,0 +1,15 @@
+Metadata-Version: 2.4
+Name: nyaya
+Version: 0.1.0
+Summary: Grounded question answering over the Constitution of India, evaluation first
+Requires-Python: >=3.10
+Requires-Dist: snowballstemmer>=2
+Requires-Dist: numpy>=1.24
+Provides-Extra: dev
+Requires-Dist: pytest>=7; extra == "dev"
+Requires-Dist: httpx>=0.27; extra == "dev"
+Provides-Extra: api
+Requires-Dist: fastapi>=0.110; extra == "api"
+Requires-Dist: uvicorn>=0.27; extra == "api"
+Provides-Extra: embed
+Requires-Dist: sentence-transformers>=2.2; extra == "embed"

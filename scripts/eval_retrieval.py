@@ -13,29 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 from nyaya.corpus import build_passages, load_articles  # noqa: E402
 from nyaya.evaluation import evaluate_retrieval, load_questions  # noqa: E402
-from nyaya.retrievers import BM25Retriever  # noqa: E402
-
-
-def make_retriever(name, passages):
-    """bm25 variants, "dense:<model>" (needs embeddings/<model>.*.npz from scripts/embed.py), or
-    "hybrid:<model>" (bm25+stem fused with dense:<model>, explicit article references first)."""
-    if name.startswith("dense:"):
-        from nyaya.dense import DenseRetriever
-        return DenseRetriever.from_cache(passages, name.split(":", 1)[1])
-    if name.startswith("hybrid:"):
-        from nyaya.dense import DenseRetriever
-        from nyaya.hybrid import HybridRetriever
-        dense = DenseRetriever.from_cache(passages, name.split(":", 1)[1])
-        return HybridRetriever([BM25Retriever(passages, stem=True), dense], passages)
-    variants = {
-        "bm25": dict(),
-        "bm25+stem": dict(stem=True),
-        "bm25+refs": dict(follow_refs=True),
-        "bm25+stem+refs": dict(stem=True, follow_refs=True),
-    }
-    if name in variants:
-        return BM25Retriever(passages, **variants[name])
-    raise SystemExit(f"unknown retriever {name}; choose from {sorted(variants)}")
+from nyaya.retrievers import make_retriever  # noqa: E402
 
 
 def main():

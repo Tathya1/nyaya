@@ -1,0 +1,5 @@
+.git
+**/__pycache__
+results
+web/node_modules
+web/.next

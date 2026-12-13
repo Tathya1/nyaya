@@ -1,3 +1,7 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
 [project]
 name = "nyaya"
 version = "0.1.0"
@@ -6,9 +10,14 @@ requires-python = ">=3.10"
 dependencies = ["snowballstemmer>=2", "numpy>=1.24"]
 
 [project.optional-dependencies]
-dev = ["pytest>=7"]
+dev = ["pytest>=7", "httpx>=0.27"]
+# the HTTP API (nyaya/api.py)
+api = ["fastapi>=0.110", "uvicorn>=0.27"]
 # only for scripts/embed.py (computing new embeddings)
 embed = ["sentence-transformers>=2.2"]
+
+[tool.setuptools]
+packages = ["nyaya"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
