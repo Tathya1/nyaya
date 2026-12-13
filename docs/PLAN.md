@@ -51,9 +51,20 @@ gold articles checked against the corpus; a held-out split is kept for the final
 
 ## Milestones
 
-- [ ] M1: ingest + BM25 + question set (150, with gold articles) + retrieval metrics.
+- [x] M1: ingest + BM25 + question set (150, with gold articles) + retrieval metrics.
 - [ ] M2: dense retrieval (vecdex bindings) + hybrid; retrieval ablations.
 - [ ] M3: grounded answers with citations and refusals; answer metrics, LLM judge + agreement check.
 - [ ] M4: agent mode for multi-article questions; compare against single-shot on that subset.
 - [ ] M5: FastAPI + Next.js UI; Docker compose; CI with the evaluation on a small fixed subset.
 - [ ] M6: README with results, caveats and a demo.
+
+## Status log
+
+- M1 done (2026-12-14): 582 passages, BM25 (+ Snowball stemming, + explicit article references),
+  150 questions with quote-checked gold articles, retrieval metrics. Best keyword setup on dev:
+  hit@10 0.84 overall, but only 0.57 on paraphrased questions.
+- M2 code done, numbers pending: dense retrieval over cached embeddings, RRF hybrid, tests with a
+  fake embedder. The embeddings have to be computed where the Hugging Face hub is reachable (the
+  development VM cannot reach it): `pip install sentence-transformers && python3 scripts/embed.py`
+  for all-MiniLM-L6-v2 and bge-small-en-v1.5, then commit embeddings/ and run
+  `scripts/eval_retrieval.py --retriever dense:<model>` and `--retriever hybrid:<model>`.

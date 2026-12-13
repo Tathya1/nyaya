@@ -4,7 +4,8 @@ Question answering over the Constitution of India that answers only from the tex
 article it used, and says so when the text does not contain the answer. Built evaluation-first:
 every quality claim is a measured number on a fixed, hand-written question set.
 
-> Status: Milestone 1 of 6 (corpus, keyword retrieval, question set, retrieval metrics). Plan:
+> Status: Milestone 1 of 6 done (corpus, keyword retrieval, question set, retrieval metrics);
+> Milestone 2 (dense + hybrid retrieval) is coded and waiting for its embeddings. Plan:
 > [docs/PLAN.md](docs/PLAN.md).
 
 ## What is here
@@ -43,6 +44,13 @@ Per-question results, including every miss: [`results/`](results/).
 ## Run
 
 ```bash
+pip install snowballstemmer numpy pytest
 python3 -m pytest -q
-python3 scripts/eval_retrieval.py --retriever bm25 --split dev
+python3 scripts/eval_retrieval.py --retriever bm25+stem+refs --split dev
+
+# dense and hybrid retrieval: embed once (needs the Hugging Face hub), then evaluate
+pip install sentence-transformers
+python3 scripts/embed.py --model sentence-transformers/all-MiniLM-L6-v2
+python3 scripts/eval_retrieval.py --retriever dense:all-MiniLM-L6-v2 --split dev
+python3 scripts/eval_retrieval.py --retriever hybrid:all-MiniLM-L6-v2 --split dev
 ```

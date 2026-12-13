@@ -17,6 +17,16 @@ from nyaya.retrievers import BM25Retriever  # noqa: E402
 
 
 def make_retriever(name, passages):
+    """bm25 variants, "dense:<model>" (needs embeddings/<model>.*.npz from scripts/embed.py), or
+    "hybrid:<model>" (bm25+stem fused with dense:<model>, explicit article references first)."""
+    if name.startswith("dense:"):
+        from nyaya.dense import DenseRetriever
+        return DenseRetriever.from_cache(passages, name.split(":", 1)[1])
+    if name.startswith("hybrid:"):
+        from nyaya.dense import DenseRetriever
+        from nyaya.hybrid import HybridRetriever
+        dense = DenseRetriever.from_cache(passages, name.split(":", 1)[1])
+        return HybridRetriever([BM25Retriever(passages, stem=True), dense], known_articles={p.article for p in passages})
     variants = {
         "bm25": dict(),
         "bm25+stem": dict(stem=True),
@@ -39,7 +49,7 @@ def main():
     summary, records = evaluate_retrieval(questions, r.rank_articles)
     out = ROOT / "results"
     out.mkdir(exist_ok=True)
-    stem = f"retrieval_{a.retriever.replace('+', '-')}_{a.split}"
+    stem = "retrieval_" + a.retriever.replace("+", "-").replace(":", "-") + f"_{a.split}"
     with open(out / f"{stem}.json", "w") as f:
         json.dump({"retriever": a.retriever, "split": a.split, "passages": len(passages), "summary": summary,
                    "questions": records}, f, indent=1)

@@ -3,10 +3,12 @@ name = "nyaya"
 version = "0.1.0"
 description = "Grounded question answering over the Constitution of India, evaluation first"
 requires-python = ">=3.10"
-dependencies = ["snowballstemmer>=2"]
+dependencies = ["snowballstemmer>=2", "numpy>=1.24"]
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+# only for scripts/embed.py (computing new embeddings)
+embed = ["sentence-transformers>=2.2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
