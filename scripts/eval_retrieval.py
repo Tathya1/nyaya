@@ -17,9 +17,15 @@ from nyaya.retrievers import BM25Retriever  # noqa: E402
 
 
 def make_retriever(name, passages):
-    if name == "bm25":
-        return BM25Retriever(passages)
-    raise SystemExit(f"unknown retriever {name}")
+    variants = {
+        "bm25": dict(),
+        "bm25+stem": dict(stem=True),
+        "bm25+refs": dict(follow_refs=True),
+        "bm25+stem+refs": dict(stem=True, follow_refs=True),
+    }
+    if name in variants:
+        return BM25Retriever(passages, **variants[name])
+    raise SystemExit(f"unknown retriever {name}; choose from {sorted(variants)}")
 
 
 def main():
@@ -33,7 +39,7 @@ def main():
     summary, records = evaluate_retrieval(questions, r.rank_articles)
     out = ROOT / "results"
     out.mkdir(exist_ok=True)
-    stem = f"retrieval_{a.retriever}_{a.split}"
+    stem = f"retrieval_{a.retriever.replace('+', '-')}_{a.split}"
     with open(out / f"{stem}.json", "w") as f:
         json.dump({"retriever": a.retriever, "split": a.split, "passages": len(passages), "summary": summary,
                    "questions": records}, f, indent=1)

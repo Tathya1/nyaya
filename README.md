@@ -20,6 +20,26 @@ every quality claim is a measured number on a fixed, hand-written question set.
 - `nyaya/evaluation.py`, `scripts/eval_retrieval.py`: hit@k, recall@k and MRR per question type.
 - Corpus provenance and known gaps: [data/SOURCE.md](data/SOURCE.md).
 
+## Keyword retrieval so far (dev split, 88 answerable questions)
+
+| retriever | direct hit@1 | paraphrase hit@10 | multi recall@10 | procedural hit@1 | all hit@1 | all hit@10 | all MRR |
+|---|---|---|---|---|---|---|---|
+| bm25 | 0.54 | 0.53 | 0.74 | 0.76 | 0.53 | 0.82 | 0.62 |
+| bm25+stem | 0.50 | 0.57 | 0.81 | 0.94 | 0.57 | 0.84 | 0.66 |
+| bm25+refs | 1.00 | 0.53 | 0.74 | 0.76 | 0.66 | 0.82 | 0.71 |
+| bm25+stem+refs | 1.00 | 0.57 | 0.81 | 0.94 | 0.70 | 0.84 | 0.75 |
+
+- `+stem`: Snowball stemming ("pardon"/"pardons", "elected"/"election").
+- `+refs`: articles a question names explicitly ("What does Article 21 say?") are put first. This is
+  an exact lookup, so it solves the *direct* questions by construction; they test that path, not
+  ranking.
+- Paraphrased questions, which avoid the article's own words ("Can the police keep someone locked
+  up without telling them why?" for Article 22), are where keyword search fails: 57% hit@10 at best.
+  That is the gap dense retrieval (Milestone 2) has to close; the held-out `test` split stays
+  untouched until the final numbers.
+
+Per-question results, including every miss: [`results/`](results/).
+
 ## Run
 
 ```bash

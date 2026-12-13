@@ -29,3 +29,17 @@ def test_metrics():
     assert out["recall@3"] == 0.75  # (1 + 0.5) / 2
     assert out["mrr"] == 0.5  # (1/2 + 1/2) / 2
     assert dedupe_articles(["1", "1", "2", "1"]) == ["1", "2"]
+
+
+def test_stemming_matches_word_forms():
+    from nyaya.bm25 import tokenize as tok
+    assert tok("pardons", stem=True) == tok("pardon", stem=True)
+    assert tok("Article 21A", stem=True) == ["articl", "21a"]
+
+
+def test_referenced_articles():
+    from nyaya.retrievers import referenced_articles
+    assert referenced_articles("What does Article 21A say?") == ["21A"]
+    assert referenced_articles("Compare articles 54, 55 and 61") == ["54", "55", "61"]
+    assert referenced_articles("art. 243ZT and Art 14") == ["243ZT", "14"]
+    assert referenced_articles("How is the President elected?") == []

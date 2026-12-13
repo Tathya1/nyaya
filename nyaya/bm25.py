@@ -18,14 +18,33 @@ STOPWORDS = frozenset(
 _TOKEN = re.compile(r"[a-z0-9]+")
 
 
-def tokenize(text: str) -> list[str]:
-    return [t for t in _TOKEN.findall(text.lower()) if t not in STOPWORDS]
+def tokenize(text: str, stem: bool = False) -> list[str]:
+    tokens = [t for t in _TOKEN.findall(text.lower()) if t not in STOPWORDS]
+    if stem:
+        tokens = [_stem(t) for t in tokens]
+    return tokens
+
+
+_stemmer = None
+
+
+def _stem(token: str) -> str:
+    """Snowball (Porter2) stemming, so "pardon"/"pardons" and "elected"/"election" match. Numbers and
+    article ids ("21a") are left alone."""
+    global _stemmer
+    if token[0].isdigit():
+        return token
+    if _stemmer is None:
+        import snowballstemmer  # optional dependency, only needed with stem=True
+
+        _stemmer = snowballstemmer.stemmer("english")
+    return _stemmer.stemWord(token)
 
 
 class BM25:
-    def __init__(self, documents: list[str], k1: float = 1.2, b: float = 0.75):
-        self.k1, self.b = k1, b
-        self.docs = [Counter(tokenize(d)) for d in documents]
+    def __init__(self, documents: list[str], k1: float = 1.2, b: float = 0.75, stem: bool = False):
+        self.k1, self.b, self.stem = k1, b, stem
+        self.docs = [Counter(tokenize(d, stem)) for d in documents]
         self.lengths = [sum(c.values()) for c in self.docs]
         self.avg_len = sum(self.lengths) / max(1, len(self.lengths))
         df: Counter = Counter()
@@ -41,7 +60,7 @@ class BM25:
 
     def scores(self, query: str) -> dict[int, float]:
         out: dict[int, float] = {}
-        for t in set(tokenize(query)):
+        for t in set(tokenize(query, self.stem)):
             idf = self.idf.get(t)
             if idf is None:
                 continue
