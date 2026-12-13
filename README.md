@@ -25,6 +25,8 @@ every quality claim is a measured number on a fixed, hand-written question set.
 - `nyaya/answer.py`, `nyaya/answer_eval.py`, `nyaya/judge.py`, `scripts/eval_answers.py`: answers
   grounded in retrieved passages with article citations and refusals, scored on citation precision
   and recall, correct refusals, unsupported citations and (LLM-judged) faithfulness.
+- `nyaya/agent.py`: agent mode, where the model can `search` and `get_article` (function calling)
+  before answering; compared with single-shot on accuracy and on what the extra steps cost.
 - Corpus provenance and known gaps: [data/SOURCE.md](data/SOURCE.md).
 
 ## Keyword retrieval so far (dev split, 88 answerable questions)
@@ -63,4 +65,5 @@ python3 scripts/eval_retrieval.py --retriever hybrid:all-MiniLM-L6-v2 --split de
 # grounded answers (any OpenAI-compatible endpoint; the key comes from the environment)
 export GROQ_API_KEY=...
 python3 scripts/eval_answers.py --retriever bm25+stem+refs --split dev --judge
+python3 scripts/eval_answers.py --retriever bm25+stem+refs --split dev --judge --mode agent
 ```

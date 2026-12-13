@@ -25,6 +25,11 @@ class ChatClient(Protocol):
     def complete(self, messages: list[dict], *, json_mode: bool = False, max_tokens: int = 600) -> Completion: ...
 
 
+class ToolChatClient(ChatClient, Protocol):
+    def chat(self, messages: list[dict], *, tools: list[dict] | None = None, tool_choice=None,
+             max_tokens: int = 600) -> tuple[dict, Completion]: ...
+
+
 class OpenAICompatibleClient:
     """`base_url` like https://api.groq.com/openai/v1 or http://localhost:8080/v1. The API key comes
     from `api_key` or the environment variable named by `key_env` (never from source code)."""
@@ -40,6 +45,20 @@ class OpenAICompatibleClient:
         body = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": max_tokens}
         if json_mode:
             body["response_format"] = {"type": "json_object"}
+        return self._post(body)[1]
+
+    def chat(self, messages: list[dict], *, tools: list[dict] | None = None, tool_choice=None,
+             max_tokens: int = 600) -> tuple[dict, Completion]:
+        """One chat turn with optional tool definitions (OpenAI function-calling format). Returns the
+        assistant message as sent by the server (it may hold `tool_calls`) and its usage."""
+        body = {"model": self.model, "messages": messages, "temperature": 0, "max_tokens": max_tokens}
+        if tools:
+            body["tools"] = tools
+            if tool_choice is not None:
+                body["tool_choice"] = tool_choice
+        return self._post(body)
+
+    def _post(self, body: dict) -> tuple[dict, Completion]:
         req = urllib.request.Request(
             self.base_url + "/chat/completions",
             data=json.dumps(body).encode(),
@@ -52,8 +71,9 @@ class OpenAICompatibleClient:
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
                     data = json.loads(r.read())
                 usage = data.get("usage") or {}
-                return Completion(data["choices"][0]["message"]["content"] or "", usage.get("prompt_tokens", 0),
-                                  usage.get("completion_tokens", 0), time.time() - t0)
+                msg = data["choices"][0]["message"]
+                return msg, Completion(msg.get("content") or "", usage.get("prompt_tokens", 0),
+                                       usage.get("completion_tokens", 0), time.time() - t0)
             except urllib.error.HTTPError as e:
                 # 429 (rate limit) and 5xx are worth retrying; anything else is a bug in the request.
                 if attempt == self.retries or not (e.code == 429 or e.code >= 500):

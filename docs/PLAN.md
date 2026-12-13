@@ -53,8 +53,8 @@ gold articles checked against the corpus; a held-out split is kept for the final
 
 - [x] M1: ingest + BM25 + question set (150, with gold articles) + retrieval metrics.
 - [ ] M2: dense retrieval (vecdex bindings) + hybrid; retrieval ablations.
-- [ ] M3: grounded answers with citations and refusals; answer metrics, LLM judge + agreement check.
-- [ ] M4: agent mode for multi-article questions; compare against single-shot on that subset.
+- [ ] M3 (code done, needs a model run): grounded answers with citations and refusals; answer metrics, LLM judge + agreement check.
+- [ ] M4 (code done, needs a model run): agent mode for multi-article questions; compare against single-shot on that subset.
 - [ ] M5: FastAPI + Next.js UI; Docker compose; CI with the evaluation on a small fixed subset.
 - [ ] M6: README with results, caveats and a demo.
 
@@ -79,3 +79,10 @@ gold articles checked against the corpus; a held-out split is kept for the final
   Judge check: `scripts/judge_check.py sample` writes one CSV row per judged claim for a seeded
   sample of answers; after hand-labelling, `judge_check.py score` reports agreement, Cohen's kappa
   and how often the judge passed a claim a human found unsupported.
+- M4 code done, numbers pending: agent mode (`nyaya/agent.py`). The model starts from the same
+  top-k passages as single-shot and may call `search` and `get_article` (OpenAI function calling)
+  before calling `answer`; at most 5 tool turns, then `answer` is forced. Every passage a tool
+  returned counts as shown when checking citations. `scripts/eval_answers.py --mode agent` reports
+  the same metrics plus tool calls and prompt tokens per question, so the comparison with
+  single-shot on the multi-article subset also shows what the extra steps cost. Smoke-tested
+  against a stub tool-calling server.

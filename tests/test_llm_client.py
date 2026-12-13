@@ -57,3 +57,16 @@ def test_client_does_not_retry_client_errors():
     finally:
         srv.shutdown()
     assert raised and len(seen) == 1
+
+
+def test_chat_sends_tools_and_returns_tool_calls():
+    tc = [{"id": "1", "type": "function", "function": {"name": "search", "arguments": "{\"query\": \"x\"}"}}]
+    srv, seen = serve([(200, {"choices": [{"message": {"content": None, "tool_calls": tc}}]})])
+    try:
+        c = OpenAICompatibleClient(f"http://127.0.0.1:{srv.server_port}/v1", "m", api_key="")
+        msg, comp = c.chat([{"role": "user", "content": "hi"}], tools=[{"type": "function"}], tool_choice="auto")
+    finally:
+        srv.shutdown()
+    assert msg["tool_calls"] == tc and comp.text == ""
+    _, auth, body = seen[0]
+    assert auth is None and body["tools"] == [{"type": "function"}] and body["tool_choice"] == "auto"

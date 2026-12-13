@@ -85,6 +85,8 @@ class Answer:
     completion_tokens: int = 0
     llm_seconds: float = 0.0
     total_seconds: float = 0.0
+    steps: int = 1                                       # model calls (agent mode can take several)
+    tool_calls: list[dict] = field(default_factory=list)  # agent mode: the tools it used, in order
 
     @property
     def refused(self) -> bool:
