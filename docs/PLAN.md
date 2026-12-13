@@ -55,7 +55,7 @@ gold articles checked against the corpus; a held-out split is kept for the final
 - [ ] M2: dense retrieval (vecdex bindings) + hybrid; retrieval ablations.
 - [ ] M3 (code done, needs a model run): grounded answers with citations and refusals; answer metrics, LLM judge + agreement check.
 - [ ] M4 (code done, needs a model run): agent mode for multi-article questions; compare against single-shot on that subset.
-- [ ] M5: FastAPI + Next.js UI; Docker compose; CI with the evaluation on a small fixed subset.
+- [x] M5: FastAPI + Next.js UI; Docker compose; CI with the evaluation on a small fixed subset.
 - [ ] M6: README with results, caveats and a demo.
 
 ## Status log
@@ -86,3 +86,9 @@ gold articles checked against the corpus; a held-out split is kept for the final
   the same metrics plus tool calls and prompt tokens per question, so the comparison with
   single-shot on the multi-article subset also shows what the extra steps cost. Smoke-tested
   against a stub tool-calling server.
+- M5 done: FastAPI service (`nyaya/api.py`; search and article lookup work without a key, /ask
+  returns 503 until a model is configured), Next.js UI in `web/` (answer beside the passages it was
+  given, cited articles first, unverified citations flagged, agent lookups listed), Dockerfiles and
+  docker-compose.yml. CI runs the Python tests, the dev retrieval evaluation, the web type-check and
+  build, and brings the compose stack up to check the UI, the proxied search and the 503 path.
+  Screenshot for the README to be taken once a real model is configured (not with a stub).

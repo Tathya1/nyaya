@@ -4,10 +4,10 @@ Question answering over the Constitution of India that answers only from the tex
 article it used, and says so when the text does not contain the answer. Built evaluation-first:
 every quality claim is a measured number on a fixed, hand-written question set.
 
-> Status: Milestone 1 of 6 done (corpus, keyword retrieval, question set, retrieval metrics).
-> Milestones 2 (dense + hybrid retrieval) and 3 (grounded answers, citation and refusal metrics,
-> faithfulness judge) are coded and tested, and wait for embeddings and an LLM API key to produce
-> numbers. Plan: [docs/PLAN.md](docs/PLAN.md).
+> Status: the whole pipeline is built and tested (retrieval, grounded answers, agent mode, judge,
+> API, web UI, docker compose), but only the keyword-retrieval numbers below have been measured so
+> far. Dense retrieval needs embeddings computed, and the answer metrics need an LLM API key; until
+> those runs are done this README reports no answer-quality numbers. Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ## What is here
 
@@ -27,6 +27,9 @@ every quality claim is a measured number on a fixed, hand-written question set.
   and recall, correct refusals, unsupported citations and (LLM-judged) faithfulness.
 - `nyaya/agent.py`: agent mode, where the model can `search` and `get_article` (function calling)
   before answering; compared with single-shot on accuracy and on what the extra steps cost.
+- `nyaya/api.py`: FastAPI service (`/search`, `/articles/{n}`, `/ask`), and `web/`: a Next.js page
+  that shows each answer beside the constitutional text it was given, with cited articles marked
+  and citations the model was never shown flagged.
 - Corpus provenance and known gaps: [data/SOURCE.md](data/SOURCE.md).
 
 ## Keyword retrieval so far (dev split, 88 answerable questions)
@@ -66,4 +69,16 @@ python3 scripts/eval_retrieval.py --retriever hybrid:all-MiniLM-L6-v2 --split de
 export GROQ_API_KEY=...
 python3 scripts/eval_answers.py --retriever bm25+stem+refs --split dev --judge
 python3 scripts/eval_answers.py --retriever bm25+stem+refs --split dev --judge --mode agent
+```
+
+The app (API on :8000, UI on :3000; the key is taken from your shell, and without one the UI still
+shows the retrieved passages):
+
+```bash
+export GROQ_API_KEY=...
+docker compose up --build        # then open http://localhost:3000
+
+# or without docker
+pip install -e ".[api]" && uvicorn nyaya.api:app --port 8000
+cd web && npm ci && npm run dev
 ```
