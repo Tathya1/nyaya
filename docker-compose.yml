@@ -1,0 +1,19 @@
+# docker compose up --build, then open http://localhost:3000
+# The model key is read from your shell environment (export GROQ_API_KEY=...), never from a file
+# in this repository. Without it, the UI still shows the passages each question retrieves.
+services:
+  api:
+    build: .
+    environment:
+      - GROQ_API_KEY
+      - NYAYA_RETRIEVER=${NYAYA_RETRIEVER:-bm25+stem+refs}
+      - NYAYA_BASE_URL=${NYAYA_BASE_URL:-https://api.groq.com/openai/v1}
+      - NYAYA_MODEL=${NYAYA_MODEL:-llama-3.3-70b-versatile}
+    ports: ["8000:8000"]
+  web:
+    build:
+      context: web
+      args:
+        API_URL: http://api:8000
+    ports: ["3000:3000"]
+    depends_on: [api]
