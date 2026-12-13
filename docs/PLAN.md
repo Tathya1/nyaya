@@ -76,4 +76,6 @@ gold articles checked against the corpus; a held-out split is kept for the final
   after rate limits. Checked end to end against a local stub server (not a real model, so no
   numbers from it are reported). Needs a GROQ_API_KEY (or any OpenAI-compatible endpoint) to run:
   `python3 scripts/eval_answers.py --retriever bm25+stem+refs --split dev --judge`.
-  Still to add: a hand-labelled sample to measure the judge's agreement.
+  Judge check: `scripts/judge_check.py sample` writes one CSV row per judged claim for a seeded
+  sample of answers; after hand-labelling, `judge_check.py score` reports agreement, Cohen's kappa
+  and how often the judge passed a claim a human found unsupported.
