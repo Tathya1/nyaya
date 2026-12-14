@@ -55,6 +55,7 @@ def main():
     ap.add_argument("--reasoning-effort", default=None, help="sent as reasoning_effort to the answering model (e.g. low)")
     ap.add_argument("--judge-reasoning-effort", default=None, help="sent as reasoning_effort to the judge model")
     ap.add_argument("--limit", type=int, default=0, help="only the first N questions of the split (smoke test)")
+    ap.add_argument("--ids", default="", help="comma-separated question ids to run (smoke test)")
     a = ap.parse_args()
 
     passages = build_passages(load_articles())
@@ -80,6 +81,9 @@ def main():
     questions = load_questions(split=a.split)
     if a.limit:
         questions = questions[:a.limit]  # smoke test; replies land in the same cache as the full run
+    if a.ids:
+        want = set(a.ids.split(","))
+        questions = [q for q in questions if q.id in want]
     try:
         run_questions(a, questions, done, raw, retriever, passages, by_id, client, judge_client, settings)
     except DailyLimitError as e:

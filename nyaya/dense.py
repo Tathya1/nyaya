@@ -53,6 +53,25 @@ class SentenceTransformerEmbedder:
         return normalize_rows(v)
 
 
+# Short cache names -> Hugging Face model ids, so a query missing from the cache can be embedded.
+HF_MODELS = {"all-MiniLM-L6-v2": "sentence-transformers/all-MiniLM-L6-v2", "bge-small-en-v1.5": "BAAI/bge-small-en-v1.5"}
+
+
+class LazyEmbedder:
+    """Builds the real embedder only when a query is not in the cache (agent-mode searches, API
+    queries), so evaluation over the cached question set never loads a model."""
+
+    def __init__(self, model_name: str, factory=None):
+        self.name = model_name
+        self._factory = factory or (lambda: SentenceTransformerEmbedder(HF_MODELS.get(model_name, model_name)))
+        self._inner: Embedder | None = None
+
+    def embed(self, texts: Sequence[str], kind: str) -> np.ndarray:
+        if self._inner is None:
+            self._inner = self._factory()
+        return self._inner.embed(texts, kind)
+
+
 def cache_path(model_name: str, what: str) -> Path:
     return EMBED_DIR / f"{model_name}.{what}.npz"
 
@@ -88,7 +107,7 @@ class DenseRetriever:
         if qpath.exists():
             qids, qvecs = load_vectors(qpath)
             queries = dict(zip(qids, qvecs))
-        return cls(passages, vecs, queries, embedder, name=f"dense:{model_name}")
+        return cls(passages, vecs, queries, embedder or LazyEmbedder(model_name), name=f"dense:{model_name}")
 
     def query_vector(self, query: str) -> np.ndarray:
         if query in self.query_vectors:

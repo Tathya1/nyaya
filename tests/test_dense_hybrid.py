@@ -76,3 +76,22 @@ def test_hybrid_fuses_passages_and_puts_explicit_references_first():
     assert h.rank_articles("anything", 2) == ["1", "0"]
     # "Article 3" -> passages 6 and 7 first
     assert [p.id for p, _ in h.search("What about Article 3?", 4)] == ["6", "7", "2", "0"]
+
+
+def test_lazy_embedder_is_built_only_on_a_cache_miss():
+    from nyaya.dense import LazyEmbedder
+
+    built = []
+
+    def factory():
+        built.append(1)
+        return FakeEmbedder()
+
+    ps = passages(4)
+    emb = FakeEmbedder()
+    vecs = emb.embed([p.text for p in ps], "passage")
+    r = DenseRetriever(ps, vecs, {"cached q": vecs[2]}, embedder=LazyEmbedder("fake", factory))
+    assert r.search("cached q", 1)[0][0].id == "2" and built == []   # served from the cache
+    assert r.search("text 1", 1)[0][0].id == "1" and built == [1]    # new query: model built once
+    r.search("text 3", 1)
+    assert built == [1]
