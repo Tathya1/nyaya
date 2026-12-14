@@ -4,10 +4,12 @@ The faithfulness judge (qwen/qwen3.8-27b) splits each answer into claims and mar
 or not by the cited passages. These files check its labels against independent labels. Answers are
 from openai/gpt-oss-120b over hybrid:bge-small-en-v1.5, dev split.
 
-**The labels here are not human labels.** At the project owner's request they were made by Claude
-(claude-opus-5-5) reading each claim against the cited text, with a one-line reason per claim.
-`answers_..._k6_dev.csv` still has an empty `human_supported` column for a human labeller. Scores
-from it would be the actual human-agreement numbers.
+**How the labels were made.** At the project owner's request they were made by Claude
+(claude-opus-5-5) reading each claim against the cited text, with a one-line reason per claim. The
+owner (Tathya Vaghasia) then reviewed every label and its reason against the cited text, on
+2026-12-14, and agreed with them. So these are AI labels with a human review, not independent human
+labels. `answers_..._k6_dev.csv` keeps an empty `human_supported` column in case someone labels
+the sample independently (without seeing the judge's or Claude's labels).
 
 | file | sample | claims labelled | agreement | Cohen's kappa | judge said supported, label unsupported | judge said unsupported, label supported |
 |---|---|---|---|---|---|---|

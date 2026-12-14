@@ -7,7 +7,7 @@ every quality claim is a measured number on a fixed, hand-written question set.
 > Status: the whole pipeline is built and tested (retrieval, grounded answers, agent mode, judge,
 > API, web UI, docker compose). Measured so far: retrieval (keyword, dense, hybrid; dev and test)
 > and answers (dev: single-shot with two retrievers and agent mode; test: the chosen configuration).
-> Pending: human labels for the judge check (it has been labelled by Claude Opus, not by a person). Plan: [docs/PLAN.md](docs/PLAN.md).
+> Judge check: labelled by Claude Opus, then reviewed by the author, who agreed with the labels. Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ## What is here
 
@@ -109,8 +109,9 @@ grade itself. (The scripts' default, llama-3.3-70b-versatile, is not available t
   wrongly failed two correct procedural answers, so procedural faithfulness is understated. It also
   found answers that over-generalise a passage they were shown, mostly when the right article was
   not retrieved.
-- Judge check ([results/judge_check/](results/judge_check/README.md)). The labels there are Claude
-  Opus's, not a human's; the human labels are still to be done.
+- Judge check ([results/judge_check/](results/judge_check/README.md)). Claude Opus labelled each
+  claim with a one-line reason; the author then reviewed every label against the cited text and
+  agreed with them. This is a human review of AI labels, not independent human labelling.
   - On a random sample of 51 claims, the judge agrees with every label, but the sample holds only one
     unsupported claim.
   - On 47 claims from the spot-checked answers, agreement is 0.94 (kappa 0.64). In both sets the
