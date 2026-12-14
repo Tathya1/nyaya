@@ -53,8 +53,8 @@ gold articles checked against the corpus; a held-out split is kept for the final
 
 - [x] M1: ingest + BM25 + question set (150, with gold articles) + retrieval metrics.
 - [x] M2: dense retrieval + hybrid; retrieval ablations (exact numpy search over 582 passages; vecdex not needed at this size).
-- [ ] M3 (code done, needs a model run): grounded answers with citations and refusals; answer metrics, LLM judge + agreement check.
-- [x] M4: agent mode; compared against single-shot on dev (test split pending).
+- [x] M3: grounded answers with citations and refusals; answer metrics, LLM judge + agreement check (labelled by Claude Opus; human labels pending).
+- [x] M4: agent mode; compared against single-shot on dev; chosen configuration run on test.
 - [x] M5: FastAPI + Next.js UI; Docker compose; CI with the evaluation on a small fixed subset.
 - [ ] M6: README with results, caveats and a demo.
 
@@ -134,3 +134,10 @@ gold articles checked against the corpus; a held-out split is kept for the final
 - Test split, agent mode over hybrid:bge-small-en-v1.5: 18/48 questions cached when the third key's
   100 requests/day ran out. No test answer numbers are reported until the run is complete; rerun
   the same command (with --split test --mode agent) to resume.
+- Test split done (2026-12-14, fourth key): agent mode over hybrid:bge-small-en-v1.5, 48 questions:
+  - answered 0.93, correct refusal 1.00 (6/6), citation precision 0.88 / recall 0.92;
+  - unsupported citations 0, faithfulness 0.97 over answered questions;
+  - no parse errors.
+  The one procedural faithfulness miss is a judge error (pro-24). Next: human labels for the judge
+  check, prompting the agent to look up each part of multi-part questions, a dense-first retriever
+  (dense:bge + explicit article lookup), and harder unanswerable questions.

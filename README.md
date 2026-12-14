@@ -6,8 +6,8 @@ every quality claim is a measured number on a fixed, hand-written question set.
 
 > Status: the whole pipeline is built and tested (retrieval, grounded answers, agent mode, judge,
 > API, web UI, docker compose). Measured so far: retrieval (keyword, dense, hybrid; dev and test)
-> and answers on the dev split (single-shot with two retrievers, agent mode). The test-split answer
-> run and human labels for the judge check are pending. Plan: [docs/PLAN.md](docs/PLAN.md).
+> and answers (dev: single-shot with two retrievers and agent mode; test: the chosen configuration).
+> Pending: human labels for the judge check (it has been labelled by Claude Opus, not by a person). Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ## What is here
 
@@ -167,8 +167,35 @@ completion tokens per call. All 102 dev questions:
   is 0.93/0.95, against 0.92/0.95 over single-shot's 76 answered.
 - **Cost.** 1.21 model calls, 1822 prompt and 118 completion tokens per question on average, against
   1, 1341 and 97 for single-shot (+36% prompt tokens).
-- **Not measured yet:** the test split (agent mode, 18 of 48 questions done; numbers will be
-  reported once it is complete).
+
+### Held-out test split (final numbers)
+
+The configuration chosen on dev, run once on the 48 test questions (42 answerable, 6 unanswerable):
+agent mode, openai/gpt-oss-120b answering, hybrid:bge-small-en-v1.5 retrieval, qwen/qwen3.8-27b
+judging, same settings as above.
+
+| type | n | answered | correct refusal | citation precision | citation recall | unsupported | faithfulness (answered) |
+|---|---|---|---|---|---|---|---|
+| direct | 11 | 1.00 | | 1.00 | 1.00 | 0.00 | 1.00 |
+| paraphrase | 15 | 0.80 | | 0.69 | 0.80 | 0.00 | 0.99 |
+| multi | 8 | 1.00 | | 0.96 | 0.94 | 0.00 | 0.98 |
+| procedural | 8 | 1.00 | | 1.00 | 1.00 | 0.00 | 0.88 |
+| unanswerable | 6 | | 1.00 | | | 0.00 | |
+| all | 48 | 0.93 | 1.00 | 0.88 | 0.92 | 0.00 | 0.97 |
+
+- These are close to the dev numbers (answered 0.94, precision 0.85, recall 0.87). Over the 39
+  answered questions, precision/recall is 0.95/0.99.
+- No parse errors, truncations or judge failures. 3 malformed tool calls were reported back to the
+  model and recovered.
+- All 3 refusals of answerable questions are paraphrased questions whose gold article was never
+  shown (par-15 even after a search), so retrieval is again the limit.
+- Procedural faithfulness of 0.88 comes from one judge error. pro-24 quotes 217(2)(b) almost word
+  for word and was scored 0; it is the same failure the hand check found on dev. The other two
+  answers below 1.0 are fair calls: par-24 says an Ordinance lasts "until approved or lapse", which
+  is not what 123(2) says, and mul-06 adds "Rajya Sabha" from outside the text.
+- Cost: 1.25 model calls, 1892 prompt and 120 completion tokens per question; 7 of the 48
+  questions used a tool.
+- The test split is small (15 paraphrased questions; one question moves that row by 0.07).
 
 ## Run
 
