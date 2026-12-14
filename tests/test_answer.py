@@ -17,6 +17,12 @@ def test_parse_reply_variants():
 def test_normalize_citation():
     assert normalize_citation("Art. 243ZT") == "243ZT"
     assert normalize_citation("Article 21") == "21"
+    assert normalize_citation("[1]") is None and normalize_citation("[ 3 ]") is None  # excerpt labels
+
+
+def test_raw_citations_are_kept():
+    r = parse_reply('{"answerable": true, "answer": "x", "citations": ["[1]", "Article 21"]}')
+    assert r["citations"] == ["21"] and r["raw_citations"] == ["[1]", "Article 21"]
     assert normalize_citation("the Preamble") is None or normalize_citation("Preamble") == "0"
 
 
@@ -48,7 +54,7 @@ def test_answer_marks_citations_outside_the_context_as_unsupported():
     assert a.citations == ["22", "21"] and a.unsupported_citations == ["21"]
     assert a.context == ["22.1-3"] and not a.refused
     user = client.seen[1]["content"]
-    assert "[1] Article 22(1)-(3) - Protection against arrest" in user
+    assert "Article 22(1)-(3) - Protection against arrest" in user and "[1]" not in user
 
 
 def test_refusal_is_recorded():

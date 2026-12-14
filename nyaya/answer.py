@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from nyaya.corpus import Passage
 from nyaya.llm import ChatClient
 
-SYSTEM_PROMPT = """You answer questions about the Constitution of India using ONLY the numbered excerpts provided.
+SYSTEM_PROMPT = """You answer questions about the Constitution of India using ONLY the excerpts provided.
 
 Rules:
 - Use only the excerpts. Do not use outside knowledge, even if you are sure of it.
@@ -28,7 +28,8 @@ Reply with a JSON object only:
 
 
 def format_context(passages: list[Passage]) -> str:
-    return "\n\n".join(f"[{i + 1}] {p.citation} - {p.title}\n{p.text}" for i, p in enumerate(passages))
+    # No excerpt numbers: models cited "[1]" (the excerpt) instead of the article, which reads as Article 1.
+    return "\n\n".join(f"{p.citation} - {p.title}\n{p.text}" for p in passages)
 
 
 def build_messages(question: str, passages: list[Passage]) -> list[dict]:
@@ -42,8 +43,11 @@ _ID = re.compile(r"\d+[A-Z]{0,2}", re.I)
 
 
 def normalize_citation(c) -> str | None:
-    """"Article 22(1)" -> "22", "21a" -> "21A", "Preamble" -> "0"."""
+    """"Article 22(1)" -> "22", "21a" -> "21A", "Preamble" -> "0". A bare bracketed number ("[1]")
+    is an excerpt label, not an article, and gives None."""
     s = str(c).strip()
+    if re.fullmatch(r"\[\s*\d+\s*\]", s):
+        return None
     if s.lower().startswith("preamble"):
         return "0"
     m = _ID.search(s)
@@ -59,17 +63,17 @@ def parse_reply(text: str) -> dict:
     except json.JSONDecodeError:
         m = re.search(r"\{.*\}", t, re.S)
         if not m:
-            return {"answerable": None, "answer": text.strip(), "citations": [], "parse_error": True}
+            return {"answerable": None, "answer": text.strip(), "citations": [], "raw_citations": [], "parse_error": True}
         try:
             obj = json.loads(m.group(0))
         except json.JSONDecodeError:
-            return {"answerable": None, "answer": text.strip(), "citations": [], "parse_error": True}
+            return {"answerable": None, "answer": text.strip(), "citations": [], "raw_citations": [], "parse_error": True}
     cites = obj.get("citations") or []
     if isinstance(cites, (str, int)):
         cites = [cites]
     norm = [c for c in (normalize_citation(x) for x in cites) if c]
     return {"answerable": obj.get("answerable"), "answer": str(obj.get("answer", "")).strip(),
-            "citations": list(dict.fromkeys(norm)), "parse_error": False}
+            "citations": list(dict.fromkeys(norm)), "raw_citations": [str(x) for x in cites], "parse_error": False}
 
 
 @dataclass
@@ -88,6 +92,7 @@ class Answer:
     steps: int = 1                                       # model calls (agent mode can take several)
     tool_calls: list[dict] = field(default_factory=list)  # agent mode: the tools it used, in order
     finish_reason: str = ""                              # of the last model call; "length" = truncated
+    raw_citations: list[str] = field(default_factory=list)  # as the model wrote them, before normalizing
 
     @property
     def refused(self) -> bool:
@@ -103,4 +108,5 @@ def answer_question(question: str, retriever, client: ChatClient, k: int = 6, ma
     cites = reply["citations"]
     return Answer(question, reply["answer"], reply["answerable"], cites, [c for c in cites if c not in shown],
                   [p.id for p in passages], reply["parse_error"], comp.prompt_tokens, comp.completion_tokens,
-                  comp.seconds, time.time() - t0, finish_reason=comp.finish_reason)
+                  comp.seconds, time.time() - t0, finish_reason=comp.finish_reason,
+                  raw_citations=reply["raw_citations"])

@@ -137,9 +137,10 @@ def answer_with_agent(question: str, retriever, passages: list[Passage], client:
     cites = final.get("citations") or []
     if isinstance(cites, (str, int)):
         cites = [cites]
+    raw_cites = final.get("raw_citations") or [str(x) for x in cites]
     cites = list(dict.fromkeys(c for c in (normalize_citation(x) for x in cites) if c))
     shown_articles = {p.article for p in box.shown.values()}
     return Answer(question, str(final.get("answer", "")).strip(), final.get("answerable"), cites,
                   [c for c in cites if c not in shown_articles], list(box.shown), parse_error,
                   ptok, ctok, llm_s, time.time() - t0, steps=model_calls, tool_calls=trace,
-                  finish_reason=comp.finish_reason)
+                  finish_reason=comp.finish_reason, raw_citations=raw_cites)
