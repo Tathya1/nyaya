@@ -6,6 +6,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from nyaya.llm import DailyLimitError, OpenAICompatibleClient
 
 
+agents = []
+
+
 def serve(responses):
     seen = []
 
@@ -14,6 +17,7 @@ def serve(responses):
             pass
 
         def do_POST(self):
+            agents.append(self.headers.get("User-Agent"))
             seen.append((self.path, self.headers.get("Authorization"), json.loads(self.rfile.read(int(self.headers["Content-Length"])))))
             code, body = responses.pop(0)
             out = json.dumps(body).encode()
@@ -100,3 +104,12 @@ def test_daily_limit_is_raised_without_retrying():
     finally:
         srv.shutdown()
     assert err is not None and "per day" in str(err) and len(seen) == 1
+
+
+def test_client_sends_a_named_user_agent():
+    srv, _ = serve([(200, {"choices": [{"message": {"content": "x"}}]})])
+    try:
+        OpenAICompatibleClient(f"http://127.0.0.1:{srv.server_port}/v1", "m", api_key="").complete([{"role": "user", "content": "hi"}])
+    finally:
+        srv.shutdown()
+    assert agents[-1] == "nyaya/0.1"  # Groq's CDN answers urllib's default agent with 403 (error 1010)

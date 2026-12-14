@@ -71,7 +71,9 @@ class OpenAICompatibleClient:
         req = urllib.request.Request(
             self.base_url + "/chat/completions",
             data=json.dumps(body).encode(),
-            headers={"Content-Type": "application/json", **({"Authorization": f"Bearer {self.api_key}"} if self.api_key else {})},
+            # A named User-Agent: Groq's CDN rejects urllib's default "Python-urllib/x.y" (403, error 1010).
+            headers={"Content-Type": "application/json", "User-Agent": "nyaya/0.1",
+                     **({"Authorization": f"Bearer {self.api_key}"} if self.api_key else {})},
         )
         delay = 2.0
         for attempt in range(self.retries + 1):
