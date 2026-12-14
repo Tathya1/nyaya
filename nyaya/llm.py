@@ -20,6 +20,15 @@ class Completion:
     finish_reason: str = ""  # "length" means the reply was cut off at max_tokens
 
 
+class ToolCallError(RuntimeError):
+    """The server could not parse the tool call the model generated (Groq: 400 "tool_use_failed").
+    A model output error, not a request bug: the agent can tell the model and let it try again."""
+
+    def __init__(self, message: str, failed_generation: str = ""):
+        super().__init__(message)
+        self.failed_generation = failed_generation
+
+
 class DailyLimitError(RuntimeError):
     """A 429 for a per-day quota (Groq: "tokens per day (TPD)" / "requests per day (RPD)"). Not
     retried: waiting seconds will not help, and the caller should stop and resume later."""
@@ -94,7 +103,13 @@ class OpenAICompatibleClient:
                         raise DailyLimitError(detail[:500]) from e
                 # 429 (rate limit) and 5xx are worth retrying; anything else is a bug in the request.
                 if attempt == self.retries or not (e.code == 429 or e.code >= 500):
-                    detail = e.read().decode(errors="replace")[:1000]
+                    detail = e.read().decode(errors="replace")[:4000]
+                    if e.code == 400 and "tool_use_failed" in detail:
+                        try:
+                            gen = json.loads(detail)["error"].get("failed_generation", "")
+                        except (ValueError, KeyError, TypeError):
+                            gen = ""
+                        raise ToolCallError(detail[:1000], gen) from e
                     raise RuntimeError(f"HTTP {e.code} from {self.base_url}: {detail}") from e
                 retry_after = e.headers.get("Retry-After")
                 time.sleep(float(retry_after) if retry_after and retry_after.replace(".", "").isdigit() else delay)

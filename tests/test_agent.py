@@ -3,7 +3,7 @@ import json
 
 from nyaya.agent import answer_with_agent
 from nyaya.corpus import build_passages, load_articles
-from nyaya.llm import Completion
+from nyaya.llm import Completion, ToolCallError
 from nyaya.retrievers import BM25Retriever
 
 PASSAGES = build_passages(load_articles())
@@ -23,6 +23,8 @@ class Scripted:
     def chat(self, messages, *, tools=None, tool_choice=None, max_tokens=600):
         self.requests.append({"messages": [dict(m) for m in messages], "tool_choice": tool_choice})
         msg = self.turns.pop(0)
+        if isinstance(msg, Exception):
+            raise msg
         return msg, Completion(msg.get("content") or "", 10, 5, 0.01)
 
 
@@ -64,3 +66,18 @@ def test_plain_json_reply_without_tools_is_accepted():
     model = Scripted([{"content": '{"answerable": true, "answer": "Yes.", "citations": ["Article 21"]}'}])
     a = answer_with_agent("Right to life?", RETRIEVER, PASSAGES, model, k=3)
     assert a.citations == ["21"] and not a.parse_error and a.steps == 1
+
+
+def test_malformed_tool_call_is_reported_back_and_retried():
+    bad = ToolCallError("tool_use_failed", '{"name": "answer", "arguments": The President.}')
+    model = Scripted([bad, {"content": None, "tool_calls": [call("answer", answerable=True, answer="The President.", citations=["148"])]}])
+    a = answer_with_agent("Who appoints the CAG?", RETRIEVER, PASSAGES, model, k=2)
+    assert a.citations == ["148"] and not a.parse_error and a.steps == 2
+    assert [c["tool"] for c in a.tool_calls] == ["invalid_call", "answer"]
+    assert "could not be parsed" in model.requests[1]["messages"][-1]["content"]
+
+
+def test_malformed_final_answer_is_a_parse_error():
+    model = Scripted([ToolCallError("tool_use_failed")] * 2)
+    a = answer_with_agent("q?", RETRIEVER, PASSAGES, model, k=1, max_steps=1)
+    assert a.parse_error and a.answerable is None and a.steps == 2

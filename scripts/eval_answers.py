@@ -133,6 +133,7 @@ def report(a, questions, done, run, settings):
         s["prompt_tokens"], s["completion_tokens"], s["seconds"] = ans.prompt_tokens, ans.completion_tokens, ans.total_seconds
         s["steps"], s["tools_used"] = ans.steps, sum(c.get("tool") in ("search", "get_article") for c in ans.tool_calls)
         s["truncated"] = ans.finish_reason == "length"
+        s["invalid_tool_calls"] = sum(c.get("tool") == "invalid_call" for c in ans.tool_calls)
         s["judge_failed"] = "faithfulness" in rec and rec["faithfulness"] is None
         records.append(s)
     summary = summarize(records)
@@ -146,6 +147,7 @@ def report(a, questions, done, run, settings):
         if fa:
             summary[t]["faithfulness_answered"] = round(sum(fa) / len(fa), 4)
         summary[t]["truncated"] = sum(r["truncated"] for r in rs)
+        summary[t]["invalid_tool_calls"] = sum(r["invalid_tool_calls"] for r in rs)
         summary[t]["judge_failures"] = sum(r["judge_failed"] for r in rs)
         summary[t]["mean_tool_calls"] = round(sum(r["tools_used"] for r in rs) / len(rs), 2) if rs else None
         summary[t]["mean_prompt_tokens"] = round(sum(r["prompt_tokens"] for r in rs) / len(rs)) if rs else None
@@ -154,7 +156,7 @@ def report(a, questions, done, run, settings):
                                                              "split": a.split, "summary": summary, "questions": records}, indent=1))
     cols = ["n", "answered", "correct_refusal", "citation_precision", "citation_recall", "any_gold_cited",
             "unsupported_citation_rate", "faithfulness", "faithfulness_answered", "mean_tool_calls", "mean_prompt_tokens",
-            "median_seconds", "parse_errors", "truncated", "judge_failures"]
+            "median_seconds", "parse_errors", "truncated", "judge_failures"] + (["invalid_tool_calls"] if a.mode == "agent" else [])
     lines = [f"# Answers ({a.mode}): {a.model}, retriever {a.retriever}, k={a.k}, {a.split} split", "",
              "Settings: " + ", ".join(f"{k}={v}" for k, v in settings.items()), "",
              "| type | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]

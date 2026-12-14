@@ -21,7 +21,10 @@ import time
 
 from nyaya.answer import Answer, format_context, normalize_citation, parse_reply
 from nyaya.corpus import Passage, normalize_id
-from nyaya.llm import ToolChatClient
+from nyaya.llm import ToolCallError, ToolChatClient
+
+INVALID_CALL_NUDGE = ("Your last tool call could not be parsed: tool arguments must be a JSON object. "
+                      "Call one of the tools again with valid JSON arguments.")
 
 AGENT_PROMPT = """You answer questions about the Constitution of India using ONLY text from the constitution that you have been shown.
 
@@ -103,11 +106,20 @@ def answer_with_agent(question: str, retriever, passages: list[Passage], client:
     final: dict | None = None
     parse_error = False
     model_calls = 0
+    comp = None
 
     for step in range(max_steps + 1):
         forced = step == max_steps
         choice = {"type": "function", "function": {"name": "answer"}} if forced else "auto"
-        msg, comp = client.chat(messages, tools=TOOLS, tool_choice=choice, max_tokens=max_tokens)
+        try:
+            msg, comp = client.chat(messages, tools=TOOLS, tool_choice=choice, max_tokens=max_tokens)
+        except ToolCallError as e:
+            # The model wrote a malformed tool call (e.g. prose as arguments). Tell it and let it retry;
+            # this uses up a step, and the server reports no token usage for the failed call.
+            model_calls += 1
+            trace.append({"tool": "invalid_call", "failed_generation": e.failed_generation[:500]})
+            messages.append({"role": "user", "content": INVALID_CALL_NUDGE})
+            continue
         model_calls += 1
         ptok, ctok, llm_s = ptok + comp.prompt_tokens, ctok + comp.completion_tokens, llm_s + comp.seconds
         calls = msg.get("tool_calls") or []
@@ -143,4 +155,4 @@ def answer_with_agent(question: str, retriever, passages: list[Passage], client:
     return Answer(question, str(final.get("answer", "")).strip(), final.get("answerable"), cites,
                   [c for c in cites if c not in shown_articles], list(box.shown), parse_error,
                   ptok, ctok, llm_s, time.time() - t0, steps=model_calls, tool_calls=trace,
-                  finish_reason=comp.finish_reason, raw_citations=raw_cites)
+                  finish_reason=comp.finish_reason if comp else "", raw_citations=raw_cites)
