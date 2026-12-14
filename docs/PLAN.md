@@ -52,7 +52,7 @@ gold articles checked against the corpus; a held-out split is kept for the final
 ## Milestones
 
 - [x] M1: ingest + BM25 + question set (150, with gold articles) + retrieval metrics.
-- [ ] M2: dense retrieval (vecdex bindings) + hybrid; retrieval ablations.
+- [x] M2: dense retrieval + hybrid; retrieval ablations (exact numpy search over 582 passages; vecdex not needed at this size).
 - [ ] M3 (code done, needs a model run): grounded answers with citations and refusals; answer metrics, LLM judge + agreement check.
 - [ ] M4 (code done, needs a model run): agent mode for multi-article questions; compare against single-shot on that subset.
 - [x] M5: FastAPI + Next.js UI; Docker compose; CI with the evaluation on a small fixed subset.
@@ -63,11 +63,13 @@ gold articles checked against the corpus; a held-out split is kept for the final
 - M1 done (2026-12-14): 582 passages, BM25 (+ Snowball stemming, + explicit article references),
   150 questions with quote-checked gold articles, retrieval metrics. Best keyword setup on dev:
   hit@10 0.84 overall, but only 0.57 on paraphrased questions.
-- M2 code done, numbers pending: dense retrieval over cached embeddings, RRF hybrid, tests with a
-  fake embedder. The embeddings have to be computed where the Hugging Face hub is reachable (the
-  development VM cannot reach it): `pip install sentence-transformers && python3 scripts/embed.py`
-  for all-MiniLM-L6-v2 and bge-small-en-v1.5, then commit embeddings/ and run
-  `scripts/eval_retrieval.py --retriever dense:<model>` and `--retriever hybrid:<model>`.
+- M2 done (2026-12-14): embeddings computed for all-MiniLM-L6-v2 and bge-small-en-v1.5 (committed
+  under embeddings/), dense and hybrid (RRF with bm25+stem, explicit article refs first) scored on
+  dev. Chosen on dev: hybrid:bge-small-en-v1.5 (hit@10 0.92, recall@10 0.91, MRR 0.83; bm25+stem+refs
+  0.84 / 0.82 / 0.75). Paraphrase hit@10 0.57 -> 0.80 (hybrid:bge), 0.83 for dense:bge alone; fusion
+  with BM25 lowers paraphrase MRR (0.72 -> 0.59). Test split, run once: hybrid:bge hit@10 0.90,
+  MRR 0.78; bm25+stem+refs 0.88, 0.66. Not yet tried: dense:bge + explicit refs without BM25, and
+  bge's query instruction.
 - M3 code done, numbers pending: grounded answering (`nyaya/answer.py`: JSON replies with
   `answerable`, `answer`, `citations`; citations outside the shown passages are flagged as
   unsupported), answer metrics (citation precision/recall, correct refusals, unsupported-citation
