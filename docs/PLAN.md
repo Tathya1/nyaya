@@ -131,3 +131,6 @@ gold articles checked against the corpus; a held-out split is kept for the final
   It helps on paraphrased questions (answered 0.70 -> 0.90, via search) but never searched on
   multi-article questions; only 12/102 questions used a tool. 3 answers were lost to output format
   (parse errors). Chosen for the test split as the best dev configuration.
+- Test split, agent mode over hybrid:bge-small-en-v1.5: 18/48 questions cached when the third key's
+  100 requests/day ran out. No test answer numbers are reported until the run is complete; rerun
+  the same command (with --split test --mode agent) to resume.

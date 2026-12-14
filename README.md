@@ -167,7 +167,8 @@ completion tokens per call. All 102 dev questions:
   is 0.93/0.95, against 0.92/0.95 over single-shot's 76 answered.
 - **Cost.** 1.21 model calls, 1822 prompt and 118 completion tokens per question on average, against
   1, 1341 and 97 for single-shot (+36% prompt tokens).
-- **Not measured yet:** the test split.
+- **Not measured yet:** the test split (agent mode, 18 of 48 questions done; numbers will be
+  reported once it is complete).
 
 ## Run
 
