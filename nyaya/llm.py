@@ -98,13 +98,11 @@ class OpenAICompatibleClient:
                                        usage.get("completion_tokens", 0), time.time() - t0,
                                        choice.get("finish_reason") or "")
             except urllib.error.HTTPError as e:
-                if e.code == 429:
-                    detail = e.read().decode(errors="replace")
-                    if "per day" in detail.lower():
-                        raise DailyLimitError(detail[:500]) from e
+                detail = e.read().decode(errors="replace")[:4000]  # the body can be read only once
+                if e.code == 429 and "per day" in detail.lower():
+                    raise DailyLimitError(detail[:500]) from e
                 # 429 (rate limit) and 5xx are worth retrying; anything else is a bug in the request.
                 if attempt == self.retries or not (e.code == 429 or e.code >= 500):
-                    detail = e.read().decode(errors="replace")[:4000]
                     if e.code == 400 and ("tool_use_failed" in detail or "output_parse_failed" in detail):
                         try:
                             gen = json.loads(detail)["error"].get("failed_generation", "")

@@ -133,3 +133,14 @@ def test_unparseable_model_output_raises_tool_call_error_with_the_generation(cod
     finally:
         srv.shutdown()
     assert got is not None and "prose" in got.failed_generation and len(seen) == 1
+
+
+def test_final_429_error_keeps_the_response_body():
+    slow = {"error": {"message": "Rate limit reached on tokens per minute (TPM): Limit 8000, Requested 9100"}}
+    srv, _ = serve([(429, slow), (429, slow)])
+    try:
+        c = OpenAICompatibleClient(f"http://127.0.0.1:{srv.server_port}/v1", "m", api_key="", retries=1)
+        with pytest.raises(RuntimeError, match="tokens per minute"):
+            c.complete([{"role": "user", "content": "hi"}])
+    finally:
+        srv.shutdown()

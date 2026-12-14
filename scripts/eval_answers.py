@@ -62,8 +62,8 @@ def main():
     by_id = {p.id: p for p in passages}
     retriever = make_retriever(a.retriever, passages)
     effort = lambda e: {"reasoning_effort": e} if e else None  # noqa: E731
-    client = OpenAICompatibleClient(a.base_url, a.model, key_env=a.key_env, extra_body=effort(a.reasoning_effort))
-    judge_client = OpenAICompatibleClient(a.base_url, a.judge_model or a.model, key_env=a.key_env,
+    client = OpenAICompatibleClient(a.base_url, a.model, key_env=a.key_env, retries=6, extra_body=effort(a.reasoning_effort))
+    judge_client = OpenAICompatibleClient(a.base_url, a.judge_model or a.model, key_env=a.key_env, retries=6,
                                           extra_body=effort(a.judge_reasoning_effort))
     settings = {"model": a.model, "judge_model": (a.judge_model or a.model) if a.judge else None,
                 "reasoning_effort": a.reasoning_effort, "judge_reasoning_effort": a.judge_reasoning_effort,
