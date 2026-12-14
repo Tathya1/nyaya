@@ -94,7 +94,8 @@ class OpenAICompatibleClient:
                         raise DailyLimitError(detail[:500]) from e
                 # 429 (rate limit) and 5xx are worth retrying; anything else is a bug in the request.
                 if attempt == self.retries or not (e.code == 429 or e.code >= 500):
-                    raise
+                    detail = e.read().decode(errors="replace")[:1000]
+                    raise RuntimeError(f"HTTP {e.code} from {self.base_url}: {detail}") from e
                 retry_after = e.headers.get("Retry-After")
                 time.sleep(float(retry_after) if retry_after and retry_after.replace(".", "").isdigit() else delay)
                 delay *= 2
