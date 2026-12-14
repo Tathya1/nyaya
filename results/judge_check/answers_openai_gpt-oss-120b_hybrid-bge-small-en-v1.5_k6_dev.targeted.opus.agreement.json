@@ -1,0 +1,10 @@
+{
+  "claims": 47,
+  "agreement": 0.9362,
+  "kappa": 0.6357,
+  "both_supported": 41,
+  "both_unsupported": 3,
+  "judge_supported_human_not": 0,
+  "human_supported_judge_not": 3,
+  "answers": 13
+}
