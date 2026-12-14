@@ -21,7 +21,8 @@ class Completion:
 
 
 class ToolCallError(RuntimeError):
-    """The server could not parse the tool call the model generated (Groq: 400 "tool_use_failed").
+    """The server could not parse what the model generated as a tool call (Groq: 400 "tool_use_failed"
+    or "output_parse_failed").
     A model output error, not a request bug: the agent can tell the model and let it try again."""
 
     def __init__(self, message: str, failed_generation: str = ""):
@@ -104,7 +105,7 @@ class OpenAICompatibleClient:
                 # 429 (rate limit) and 5xx are worth retrying; anything else is a bug in the request.
                 if attempt == self.retries or not (e.code == 429 or e.code >= 500):
                     detail = e.read().decode(errors="replace")[:4000]
-                    if e.code == 400 and "tool_use_failed" in detail:
+                    if e.code == 400 and ("tool_use_failed" in detail or "output_parse_failed" in detail):
                         try:
                             gen = json.loads(detail)["error"].get("failed_generation", "")
                         except (ValueError, KeyError, TypeError):

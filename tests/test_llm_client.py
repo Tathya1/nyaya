@@ -115,9 +115,13 @@ def test_client_sends_a_named_user_agent():
     assert agents[-1] == "nyaya/0.1"  # Groq's CDN answers urllib's default agent with 403 (error 1010)
 
 
-def test_tool_use_failed_raises_tool_call_error_with_the_generation():
+import pytest
+
+
+@pytest.mark.parametrize("code", ["tool_use_failed", "output_parse_failed"])
+def test_unparseable_model_output_raises_tool_call_error_with_the_generation(code):
     err = {"error": {"message": "Failed to parse tool call arguments as JSON", "type": "invalid_request_error",
-                     "code": "tool_use_failed", "failed_generation": "{\"name\": \"answer\", \"arguments\": prose}"}}
+                     "code": code, "failed_generation": "{\"name\": \"answer\", \"arguments\": prose}"}}
     srv, seen = serve([(400, err)])
     try:
         c = OpenAICompatibleClient(f"http://127.0.0.1:{srv.server_port}/v1", "m", api_key="", retries=3)
