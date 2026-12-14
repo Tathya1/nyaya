@@ -108,3 +108,18 @@ gold articles checked against the corpus; a held-out split is kept for the final
   results/spot_check.md, and an unlabelled judge-agreement sample (53 claims) in results/judge_check/.
   Pending: bm25+stem+refs single-shot (59/102 done when the daily limit was hit), agent mode
   (M4), the test split, and hand labels for the judge check.
+- 2026-12-14, later: bm25+stem+refs single-shot dev finished on a second Groq key (same model and
+  settings): answered 0.81, citation precision 0.78 / recall 0.78, faithfulness 0.98 over answered
+  questions. Hybrid's gain is in questions answered (paraphrase 0.70 vs 0.63, multi 0.88 vs 0.71).
+  The judge check was labelled by Claude Opus at the owner's request; these are not human labels
+  (results/judge_check/README.md):
+  - random 51 claims: agreement 1.00, but with only one unsupported claim;
+  - targeted 47 claims: agreement 0.94, kappa 0.64; the judge never passed an unsupported claim and
+    failed 3 supported ones.
+  Agent mode needed two fixes to run against the real API:
+  - dense retrieval now embeds queries missing from the cache;
+  - malformed tool calls (Groq tool_use_failed / output_parse_failed) are reported back to the model
+    instead of crashing.
+  M4 is partial: 37/102 dev questions done before the second key's 100 requests/day ran out.
+  Pending: the rest of the agent run (rerun the same command to resume), the test split, and human
+  labels for results/judge_check/answers_..._k6_dev.csv.

@@ -134,7 +134,26 @@ Same model and settings with keyword retrieval (bm25+stem+refs), all 102 dev que
   run's answers say the same thing as the hybrid run's, in different words, and the judge passed
   them there while failing them in the hybrid run. pro-04 is a real difference: the BM25-run answer
   does not misread the three-year limit.
-- Not measured yet: agent mode and the test split.
+
+**Agent mode (partial).** Same model and retriever, with `search`/`get_article` tools and at most 5
+tool turns. 37 of the 102 dev questions are done, so far mostly direct lookups (24 direct, 11
+paraphrase, 1 multi-article, 1 unanswerable). Groq's daily request limit stopped the run there.
+On those 37, compared with single-shot on the same questions:
+
+| mode | answered | citation precision | citation recall | unsupported | parse errors | tool calls / question | model calls / question | prompt tokens / question |
+|---|---|---|---|---|---|---|---|---|
+| single-shot | 0.86 | 0.85 | 0.84 | 0 | 0 | 0 | 1.00 | 1235 |
+| agent | 0.94 | 0.90 | 0.90 | 0 | 1 | 0.16 | 1.22 | 1754 |
+
+- The gain comes from two paraphrased questions (par-10, par-13). Single-shot refused them because
+  retrieval missed the article; the agent searched, found it and cited it.
+- The agent rarely looks things up: it used a tool on 6 of the 37 questions, and not on the one
+  multi-article question (mul-04), where it again covered only one of the three kinds of emergency.
+- gpt-oss-120b sometimes writes a malformed tool call, which Groq rejects. The agent now tells the
+  model and lets it retry (2 such calls so far); one question (par-07) still ended as a parse error.
+- This is too small and too skewed to direct lookups to settle the comparison; the multi-article
+  questions, the ones agent mode is for, are mostly still to run.
+- Not measured yet: the rest of agent mode and the test split.
 
 ## Run
 
