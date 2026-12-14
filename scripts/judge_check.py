@@ -50,12 +50,16 @@ def sample(raw: Path, n: int, seed: int, out_dir: Path) -> Path:
 
 
 def score(path: Path) -> dict:
-    rows = [r for r in csv.DictReader(path.open()) if r["human_supported"].strip() in ("0", "1")]
+    # utf-8-sig: spreadsheet programs often save a byte-order mark. Empty claims (the judge's claim
+    # extraction returned nothing) have no content to agree or disagree on, so they are not scored.
+    all_rows = list(csv.DictReader(path.open(newline="", encoding="utf-8-sig")))
+    rows = [r for r in all_rows if r["human_supported"].strip() in ("0", "1") and r["claim"].strip()]
     if not rows:
         sys.exit(f"no labelled rows in {path} (fill human_supported with 1 or 0)")
     res = judge_agreement([r["judge_supported"] == "1" for r in rows],
                           [r["human_supported"].strip() == "1" for r in rows])
     res["answers"] = len({r["qid"] for r in rows})
+    res["empty_claims_skipped"] = sum(not r["claim"].strip() for r in all_rows)
     return res
 
 

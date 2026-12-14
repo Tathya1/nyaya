@@ -7,7 +7,7 @@ every quality claim is a measured number on a fixed, hand-written question set.
 > Status: the whole pipeline is built and tested (retrieval, grounded answers, agent mode, judge,
 > API, web UI, docker compose). Measured so far: retrieval (keyword, dense, hybrid; dev and test)
 > and answers (dev: single-shot with two retrievers and agent mode; test: the chosen configuration).
-> Judge check: labelled by Claude Opus, then reviewed by the author, who agreed with the labels. Plan: [docs/PLAN.md](docs/PLAN.md).
+> Judge check: a random sample of 51 claims labelled by hand, blind to the judge (agreement 1.00). Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ## What is here
 
@@ -109,13 +109,14 @@ grade itself. (The scripts' default, llama-3.3-70b-versatile, is not available t
   wrongly failed two correct procedural answers, so procedural faithfulness is understated. It also
   found answers that over-generalise a passage they were shown, mostly when the right article was
   not retrieved.
-- Judge check ([results/judge_check/](results/judge_check/README.md)). Claude Opus labelled each
-  claim with a one-line reason; the author then reviewed every label against the cited text and
-  agreed with them. This is a human review of AI labels, not independent human labelling.
-  - On a random sample of 51 claims, the judge agrees with every label, but the sample holds only one
-    unsupported claim.
-  - On 47 claims from the spot-checked answers, agreement is 0.94 (kappa 0.64). In both sets the
-    judge never passed a claim the text does not support, and it failed 3 that the text does support.
+- Judge check ([results/judge_check/](results/judge_check/README.md)).
+  - Human labels: the author labelled a random sample of 51 claims (20 answers) against the cited
+    text with the judge's column removed. The judge agreed on all 51 (kappa 1.00; 50 supported, 1
+    unsupported, which both marked unsupported). The sample holds only one unsupported claim, so it
+    shows the judge does not fail supported claims here more than it shows it catches unsupported ones.
+  - A second, targeted set of 47 claims from the spot-checked answers was labelled by Claude Opus
+    (not a person): agreement 0.94, kappa 0.64. In both sets the judge never passed a claim the text
+    does not support; its errors were failing 3 supported claims.
   - The judge's other weakness is claim extraction. It sometimes returns empty claims, and it
     skipped one over-general statement entirely, so that statement was never judged.
 - The 14 unanswerable questions are all current-affairs or how-to questions, so correct refusal

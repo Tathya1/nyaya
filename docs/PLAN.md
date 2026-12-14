@@ -53,7 +53,7 @@ gold articles checked against the corpus; a held-out split is kept for the final
 
 - [x] M1: ingest + BM25 + question set (150, with gold articles) + retrieval metrics.
 - [x] M2: dense retrieval + hybrid; retrieval ablations (exact numpy search over 582 passages; vecdex not needed at this size).
-- [x] M3: grounded answers with citations and refusals; answer metrics, LLM judge + agreement check (labelled by Claude Opus, reviewed and agreed with by the author).
+- [x] M3: grounded answers with citations and refusals; answer metrics, LLM judge + agreement check (random sample labelled by hand, blind to the judge: 51/51 agree).
 - [x] M4: agent mode; compared against single-shot on dev; chosen configuration run on test.
 - [x] M5: FastAPI + Next.js UI; Docker compose; CI with the evaluation on a small fixed subset.
 - [ ] M6: README with results, caveats and a demo.
@@ -142,3 +142,7 @@ gold articles checked against the corpus; a held-out split is kept for the final
   (dense:bge + explicit article lookup), and harder unanswerable questions.
 - 2026-12-14: the author reviewed the Claude-made judge-check labels and agreed with them; README and
   results/judge_check/README.md now say so (AI labels with a human review, not independent labels).
+- 2026-12-14, later: human labels for the judge check. The author labelled the random 51-claim sample
+  with the judge's column hidden: agreement 1.00, kappa 1.00 (one unsupported claim, which both
+  marked unsupported). `judge_check.py score` now skips empty claims and reads spreadsheet-saved CSVs
+  (byte-order mark). The targeted 47-claim set still has Claude's labels only.

@@ -41,3 +41,19 @@ def test_sample_and_score_roundtrip(tmp_path):
         w.writerows(rows)
     res = judge_check.score(out)
     assert res["claims"] == 2 and res["agreement"] == 0.5 and res["human_supported_judge_not"] == 1
+
+
+def test_score_skips_empty_claims_and_reads_a_bom(tmp_path):
+    out = tmp_path / "labels.csv"
+    rows = [{"qid": "a", "claim_no": 0, "question": "", "answer": "", "cited_text": "", "claim": "x",
+             "judge_supported": 1, "human_supported": 1},
+            {"qid": "a", "claim_no": 1, "question": "", "answer": "", "cited_text": "", "claim": "",
+             "judge_supported": 1, "human_supported": 1},
+            {"qid": "b", "claim_no": 0, "question": "", "answer": "", "cited_text": "", "claim": "y",
+             "judge_supported": 0, "human_supported": 0}]
+    with out.open("w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, judge_check.FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+    res = judge_check.score(out)
+    assert res["claims"] == 2 and res["empty_claims_skipped"] == 1 and res["kappa"] == 1.0

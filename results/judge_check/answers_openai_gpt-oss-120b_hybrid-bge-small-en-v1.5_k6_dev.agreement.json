@@ -1,0 +1,11 @@
+{
+  "claims": 51,
+  "agreement": 1.0,
+  "kappa": 1.0,
+  "both_supported": 50,
+  "both_unsupported": 1,
+  "judge_supported_human_not": 0,
+  "human_supported_judge_not": 0,
+  "answers": 19,
+  "empty_claims_skipped": 2
+}
