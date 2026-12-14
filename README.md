@@ -108,12 +108,33 @@ grade itself. (The scripts' default, llama-3.3-70b-versatile, is not available t
 - A hand check of 20 answers ([results/spot_check.md](results/spot_check.md)) found that the judge
   wrongly failed two correct procedural answers, so procedural faithfulness is understated. It also
   found answers that over-generalise a passage they were shown, mostly when the right article was
-  not retrieved. How far the judge agrees with human labels is not measured yet: a 53-claim sample
-  is in `results/judge_check/`, waiting for labels.
+  not retrieved.
+- Judge check ([results/judge_check/](results/judge_check/README.md)). The labels there are Claude
+  Opus's, not a human's; the human labels are still to be done.
+  - On a random sample of 51 claims, the judge agrees with every label, but the sample holds only one
+    unsupported claim.
+  - On 47 claims from the spot-checked answers, agreement is 0.94 (kappa 0.64). In both sets the
+    judge never passed a claim the text does not support, and it failed 3 that the text does support.
+  - The judge's other weakness is claim extraction. It sometimes returns empty claims, and it
+    skipped one over-general statement entirely, so that statement was never judged.
 - The 14 unanswerable questions are all current-affairs or how-to questions, so correct refusal
   1.00 is an easy test.
-- Not measured yet: the same run over bm25+stem+refs (stopped at 59/102 questions by Groq's daily
-  token limit), agent mode and the test split.
+
+Same model and settings with keyword retrieval (bm25+stem+refs), all 102 dev questions:
+
+| retriever | answered | correct refusal | citation precision | citation recall | unsupported | faithfulness (answered) | paraphrase answered | multi answered | multi citation recall |
+|---|---|---|---|---|---|---|---|---|---|
+| hybrid:bge-small-en-v1.5 | 0.86 | 1.00 | 0.82 | 0.83 | 0.00 | 0.95 | 0.70 | 0.88 | 0.80 |
+| bm25+stem+refs | 0.81 | 1.00 | 0.78 | 0.78 | 0.00 | 0.98 | 0.63 | 0.71 | 0.67 |
+
+- Better retrieval shows up as more questions answered, mainly paraphrased and multi-article ones.
+  When it does answer, citation quality is similar: precision/recall over answered questions is
+  0.92/0.95 with hybrid (76 answered) and 0.95/0.96 with BM25 (71 answered).
+- Most of the faithfulness gap is judge noise, not better answers. For pro-25 and pro-16, the BM25
+  run's answers say the same thing as the hybrid run's, in different words, and the judge passed
+  them there while failing them in the hybrid run. pro-04 is a real difference: the BM25-run answer
+  does not misread the three-year limit.
+- Not measured yet: agent mode and the test split.
 
 ## Run
 
