@@ -5,9 +5,9 @@ article it used, and says so when the text does not contain the answer. Built ev
 every quality claim is a measured number on a fixed, hand-written question set.
 
 > Status: the whole pipeline is built and tested (retrieval, grounded answers, agent mode, judge,
-> API, web UI, docker compose). Retrieval (keyword, dense, hybrid) is measured below; answer-quality
-> numbers are reported only once they have been measured with a real model. Plan:
-> [docs/PLAN.md](docs/PLAN.md).
+> API, web UI, docker compose). Measured so far: retrieval (keyword, dense, hybrid; dev and test)
+> and single-shot answers on the dev split with one retriever. Agent mode, the keyword-retrieval
+> answer run and the judge-agreement check are pending. Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ## What is here
 
@@ -79,6 +79,42 @@ Test split (42 answerable questions), run once with the chosen retriever and the
 
 Per-question results, including every miss: [`results/`](results/).
 
+## Grounded answers (single-shot, dev split)
+
+Answering model **openai/gpt-oss-120b** (Groq, `reasoning_effort` low, max 1500 completion tokens,
+temperature 0) over the top 6 passages from **hybrid:bge-small-en-v1.5**. The faithfulness judge is
+**qwen/qwen3.8-27b** (max 2000 tokens), a different model family, so the answering model does not
+grade itself. (The scripts' default, llama-3.3-70b-versatile, is not available to the key used.)
+102 dev questions; no parse errors, truncated replies or judge failures.
+
+| type | n | answered | correct refusal | citation precision | citation recall | unsupported citations | faithfulness (answered) |
+|---|---|---|---|---|---|---|---|
+| direct | 24 | 1.00 | | 1.00 | 1.00 | 0.00 | 1.00 |
+| paraphrase | 30 | 0.70 | | 0.58 | 0.63 | 0.00 | 0.93 |
+| multi | 17 | 0.88 | | 0.88 | 0.80 | 0.00 | 0.99 |
+| procedural | 17 | 0.94 | | 0.91 | 0.94 | 0.00 | 0.87 |
+| unanswerable | 14 | | 1.00 | | | 0.00 | |
+| all | 102 | 0.86 | 1.00 | 0.82 | 0.83 | 0.00 | 0.95 |
+
+- `answered`: share of answerable questions not refused. Citation precision and recall are averaged
+  over answerable questions, with a refusal scoring 0. Over the 76 questions it did answer, they are
+  0.92 and 0.95.
+- Unsupported citations (articles that were never in the context) are 0 on every type.
+- Most refusals of answerable questions are retrieval misses: in 9 of the 12, no gold article was
+  among the 6 passages. Paraphrased questions suffer most (answered 0.70).
+- Faithfulness is the judge's share of supported claims, over answered questions. Refusals make no
+  claims and would score 1.0; the mean including them is 0.96.
+- Cost: 1341 prompt and 97 completion tokens per question on average, median 1.0 s per answer.
+- A hand check of 20 answers ([results/spot_check.md](results/spot_check.md)) found that the judge
+  wrongly failed two correct procedural answers, so procedural faithfulness is understated. It also
+  found answers that over-generalise a passage they were shown, mostly when the right article was
+  not retrieved. How far the judge agrees with human labels is not measured yet: a 53-claim sample
+  is in `results/judge_check/`, waiting for labels.
+- The 14 unanswerable questions are all current-affairs or how-to questions, so correct refusal
+  1.00 is an easy test.
+- Not measured yet: the same run over bm25+stem+refs (stopped at 59/102 questions by Groq's daily
+  token limit), agent mode and the test split.
+
 ## Run
 
 ```bash
@@ -96,8 +132,11 @@ python3 scripts/eval_retrieval.py --retriever hybrid:bge-small-en-v1.5 --split d
 
 # grounded answers (any OpenAI-compatible endpoint; the key comes from the environment)
 export GROQ_API_KEY=...
-python3 scripts/eval_answers.py --retriever bm25+stem+refs --split dev --judge
-python3 scripts/eval_answers.py --retriever bm25+stem+refs --split dev --judge --mode agent
+# settings used for the numbers above; rerun the same command to resume after a rate limit
+python3 scripts/eval_answers.py --retriever hybrid:bge-small-en-v1.5 --split dev \
+    --model openai/gpt-oss-120b --reasoning-effort low --max-tokens 1500 --agent-max-tokens 2000 \
+    --judge --judge-model qwen/qwen3.8-27b --judge-max-tokens 2000 --sleep 12
+# add --mode agent for agent mode
 ```
 
 The app (API on :8000, UI on :3000; the key is taken from your shell, and without one the UI still

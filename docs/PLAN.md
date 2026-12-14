@@ -94,3 +94,17 @@ gold articles checked against the corpus; a held-out split is kept for the final
   docker-compose.yml. CI runs the Python tests, the dev retrieval evaluation, the web type-check and
   build, and brings the compose stack up to check the UI, the proxied search and the 503 path.
   Screenshot for the README to be taken once a real model is configured (not with a stub).
+- M3 in progress (2026-12-14): llama-3.3-70b-versatile is not available to the Groq key, so answers
+  come from openai/gpt-oss-120b (reasoning_effort low, max 1500 tokens) and are judged by
+  qwen/qwen3.8-27b. Groq's limits are per model, so each has its own daily budget (200K tokens/day,
+  8K/min, 1K requests/day). Fixes found while running against the real API:
+  - the client now sends a User-Agent (Groq's CDN rejected urllib's default with 403);
+  - excerpt labels "[1]" were dropped from the prompt, because the model cited them and they read as
+    Article 1;
+  - a per-day 429 now stops the run instead of retrying.
+  Single-shot dev over hybrid:bge-small-en-v1.5 is done: answered 0.86, correct refusal 1.00,
+  citation precision 0.82 / recall 0.83 (0.92 / 0.95 over answered questions), unsupported
+  citations 0, faithfulness 0.95 over answered questions. A 20-answer spot check is in
+  results/spot_check.md, and an unlabelled judge-agreement sample (53 claims) in results/judge_check/.
+  Pending: bm25+stem+refs single-shot (59/102 done when the daily limit was hit), agent mode
+  (M4), the test split, and hand labels for the judge check.
