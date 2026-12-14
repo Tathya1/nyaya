@@ -54,7 +54,7 @@ gold articles checked against the corpus; a held-out split is kept for the final
 - [x] M1: ingest + BM25 + question set (150, with gold articles) + retrieval metrics.
 - [x] M2: dense retrieval + hybrid; retrieval ablations (exact numpy search over 582 passages; vecdex not needed at this size).
 - [ ] M3 (code done, needs a model run): grounded answers with citations and refusals; answer metrics, LLM judge + agreement check.
-- [ ] M4 (code done, needs a model run): agent mode for multi-article questions; compare against single-shot on that subset.
+- [x] M4: agent mode; compared against single-shot on dev (test split pending).
 - [x] M5: FastAPI + Next.js UI; Docker compose; CI with the evaluation on a small fixed subset.
 - [ ] M6: README with results, caveats and a demo.
 
@@ -123,3 +123,11 @@ gold articles checked against the corpus; a held-out split is kept for the final
   M4 is partial: 37/102 dev questions done before the second key's 100 requests/day ran out.
   Pending: the rest of the agent run (rerun the same command to resume), the test split, and human
   labels for results/judge_check/answers_..._k6_dev.csv.
+- M4 done on dev (2026-12-14, third Groq key): agent mode over hybrid:bge-small-en-v1.5, all 102
+  questions:
+  - answered 0.94 (single-shot 0.86), citation precision 0.85 / recall 0.87 (0.82 / 0.83),
+    correct refusal 1.00, faithfulness 0.92 over answered questions (0.95);
+  - +36% prompt tokens, 1.21 model calls per question.
+  It helps on paraphrased questions (answered 0.70 -> 0.90, via search) but never searched on
+  multi-article questions; only 12/102 questions used a tool. 3 answers were lost to output format
+  (parse errors). Chosen for the test split as the best dev configuration.

@@ -6,8 +6,8 @@ every quality claim is a measured number on a fixed, hand-written question set.
 
 > Status: the whole pipeline is built and tested (retrieval, grounded answers, agent mode, judge,
 > API, web UI, docker compose). Measured so far: retrieval (keyword, dense, hybrid; dev and test)
-> and single-shot answers on the dev split with one retriever. Agent mode, the keyword-retrieval
-> answer run and the judge-agreement check are pending. Plan: [docs/PLAN.md](docs/PLAN.md).
+> and answers on the dev split (single-shot with two retrievers, agent mode). The test-split answer
+> run and human labels for the judge check are pending. Plan: [docs/PLAN.md](docs/PLAN.md).
 
 ## What is here
 
@@ -135,25 +135,39 @@ Same model and settings with keyword retrieval (bm25+stem+refs), all 102 dev que
   them there while failing them in the hybrid run. pro-04 is a real difference: the BM25-run answer
   does not misread the three-year limit.
 
-**Agent mode (partial).** Same model and retriever, with `search`/`get_article` tools and at most 5
-tool turns. 37 of the 102 dev questions are done, so far mostly direct lookups (24 direct, 11
-paraphrase, 1 multi-article, 1 unanswerable). Groq's daily request limit stopped the run there.
-On those 37, compared with single-shot on the same questions:
+### Agent mode (dev split)
 
-| mode | answered | citation precision | citation recall | unsupported | parse errors | tool calls / question | model calls / question | prompt tokens / question |
+Same model, judge and retriever. The model starts from the same 6 passages and may call `search`
+(5 passages) or `get_article` before calling `answer` (at most 5 tool turns), with up to 2000
+completion tokens per call. All 102 dev questions:
+
+| mode | type | answered | correct refusal | citation precision | citation recall | faithfulness (answered) | tool calls / q | prompt tokens / q |
 |---|---|---|---|---|---|---|---|---|
-| single-shot | 0.86 | 0.85 | 0.84 | 0 | 0 | 0 | 1.00 | 1235 |
-| agent | 0.94 | 0.90 | 0.90 | 0 | 1 | 0.16 | 1.22 | 1754 |
+| single-shot | all | 0.86 | 1.00 | 0.82 | 0.83 | 0.95 | 0 | 1341 |
+| agent | all | 0.94 | 1.00 | 0.85 | 0.87 | 0.92 | 0.15 | 1822 |
+| single-shot | paraphrase | 0.70 | | 0.58 | 0.63 | 0.93 | 0 | 1271 |
+| agent | paraphrase | 0.90 | | 0.75 | 0.80 | 0.81 | 0.37 | 2301 |
+| single-shot | multi | 0.88 | | 0.88 | 0.80 | 0.99 | 0 | 1372 |
+| agent | multi | 0.88 | | 0.76 | 0.72 | 0.98 | 0 | 1482 |
 
-- The gain comes from two paraphrased questions (par-10, par-13). Single-shot refused them because
-  retrieval missed the article; the agent searched, found it and cited it.
-- The agent rarely looks things up: it used a tool on 6 of the 37 questions, and not on the one
-  multi-article question (mul-04), where it again covered only one of the three kinds of emergency.
-- gpt-oss-120b sometimes writes a malformed tool call, which Groq rejects. The agent now tells the
-  model and lets it retry (2 such calls so far); one question (par-07) still ended as a parse error.
-- This is too small and too skewed to direct lookups to settle the comparison; the multi-article
-  questions, the ones agent mode is for, are mostly still to run.
-- Not measured yet: the rest of agent mode and the test split.
+- **Where it helps.** Agent mode helps on paraphrased questions, where first-pass retrieval misses.
+  Of the 6 paraphrased questions single-shot refused and the agent answered, 5 were found with a
+  `search` call and cite the gold article (par-10, 13, 28, 35, 37).
+- **Where it doesn't.** It does not help where it was meant to: on multi-article questions it never
+  called a tool. It answered from the first 6 passages, even when they covered only part of the
+  question (mul-04 again names one kind of emergency out of three). Overall, only 12 of the 102
+  questions used a tool. Multi-article recall drops because one correct single-shot answer
+  (mul-05) became a parse error, not because the reasoning got worse.
+- **Format failures.** gpt-oss-120b's output format is the weak point. Three answers were lost:
+  par-07 was a correct, cited answer written as prose instead of a tool call, and mul-05 and pro-10
+  returned empty content. Six more malformed tool calls were reported back to the model, which
+  then answered. A parse error is not a refusal, so it counts as "answered" with 0 citations and,
+  for par-07, faithfulness 0. Without the three parse errors, faithfulness over answered questions
+  is 0.93 overall (0.84 paraphrase), and citation precision/recall over the 80 parsed answers
+  is 0.93/0.95, against 0.92/0.95 over single-shot's 76 answered.
+- **Cost.** 1.21 model calls, 1822 prompt and 118 completion tokens per question on average, against
+  1, 1341 and 97 for single-shot (+36% prompt tokens).
+- **Not measured yet:** the test split.
 
 ## Run
 
