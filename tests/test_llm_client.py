@@ -3,7 +3,7 @@ import json
 import threading
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
-from nyaya.llm import OpenAICompatibleClient
+from nyaya.llm import DailyLimitError, OpenAICompatibleClient
 
 
 def serve(responses):
@@ -70,3 +70,33 @@ def test_chat_sends_tools_and_returns_tool_calls():
     assert msg["tool_calls"] == tc and comp.text == ""
     _, auth, body = seen[0]
     assert auth is None and body["tools"] == [{"type": "function"}] and body["tool_choice"] == "auto"
+
+
+def test_extra_body_is_sent_and_finish_reason_recorded():
+    ok = {"choices": [{"message": {"content": "{\"a\": 1"}, "finish_reason": "length"}], "usage": {}}
+    srv, seen = serve([(200, ok)])
+    try:
+        c = OpenAICompatibleClient(f"http://127.0.0.1:{srv.server_port}/v1", "m", api_key="",
+                                   extra_body={"reasoning_effort": "low"})
+        out = c.complete([{"role": "user", "content": "hi"}], max_tokens=1500)
+    finally:
+        srv.shutdown()
+    _, _, body = seen[0]
+    assert body["reasoning_effort"] == "low" and body["max_tokens"] == 1500
+    assert out.finish_reason == "length"
+
+
+def test_daily_limit_is_raised_without_retrying():
+    tpd = {"error": {"message": "Rate limit reached for model `m` on tokens per day (TPD): Limit 200000, Used 199000",
+                     "type": "tokens", "code": "rate_limit_exceeded"}}
+    srv, seen = serve([(429, tpd), (200, {"choices": [{"message": {"content": "x"}}]})])
+    try:
+        c = OpenAICompatibleClient(f"http://127.0.0.1:{srv.server_port}/v1", "m", api_key="", retries=3)
+        try:
+            c.complete([{"role": "user", "content": "hi"}])
+            err = None
+        except DailyLimitError as e:
+            err = e
+    finally:
+        srv.shutdown()
+    assert err is not None and "per day" in str(err) and len(seen) == 1

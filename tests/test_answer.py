@@ -86,3 +86,14 @@ def test_judge_parsing_and_faithfulness():
     assert faithfulness(claims) == 0.5
     assert faithfulness([]) == 1.0
     assert parse_judgement("no json here") is None and faithfulness(None) is None
+
+
+def test_answer_passes_max_tokens_and_records_finish_reason():
+    class C(FakeClient):
+        def complete(self, messages, json_mode=False, max_tokens=600):
+            self.max_tokens = max_tokens
+            return Completion(json.dumps(self.reply), 100, 20, 0.01, "stop")
+
+    client = C({"answerable": False, "answer": "No.", "citations": []})
+    a = answer_question("q", FakeRetriever([]), client, max_tokens=1500)
+    assert client.max_tokens == 1500 and a.finish_reason == "stop"

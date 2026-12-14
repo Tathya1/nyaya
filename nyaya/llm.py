@@ -17,6 +17,12 @@ class Completion:
     prompt_tokens: int = 0
     completion_tokens: int = 0
     seconds: float = 0.0
+    finish_reason: str = ""  # "length" means the reply was cut off at max_tokens
+
+
+class DailyLimitError(RuntimeError):
+    """A 429 for a per-day quota (Groq: "tokens per day (TPD)" / "requests per day (RPD)"). Not
+    retried: waiting seconds will not help, and the caller should stop and resume later."""
 
 
 class ChatClient(Protocol):
@@ -32,12 +38,14 @@ class ToolChatClient(ChatClient, Protocol):
 
 class OpenAICompatibleClient:
     """`base_url` like https://api.groq.com/openai/v1 or http://localhost:8080/v1. The API key comes
-    from `api_key` or the environment variable named by `key_env` (never from source code)."""
+    from `api_key` or the environment variable named by `key_env` (never from source code).
+    `extra_body` is merged into every request, e.g. {"reasoning_effort": "low"} for reasoning models."""
 
     def __init__(self, base_url: str, model: str, api_key: str | None = None, key_env: str = "GROQ_API_KEY",
-                 timeout: float = 60.0, retries: int = 3):
+                 timeout: float = 60.0, retries: int = 3, extra_body: dict | None = None):
         self.base_url = base_url.rstrip("/")
         self.model = model
+        self.extra_body = dict(extra_body or {})
         self.api_key = api_key if api_key is not None else os.environ.get(key_env, "")
         self.timeout, self.retries = timeout, retries
 
@@ -59,6 +67,7 @@ class OpenAICompatibleClient:
         return self._post(body)
 
     def _post(self, body: dict) -> tuple[dict, Completion]:
+        body = {**body, **self.extra_body}
         req = urllib.request.Request(
             self.base_url + "/chat/completions",
             data=json.dumps(body).encode(),
@@ -71,10 +80,16 @@ class OpenAICompatibleClient:
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
                     data = json.loads(r.read())
                 usage = data.get("usage") or {}
-                msg = data["choices"][0]["message"]
+                choice = data["choices"][0]
+                msg = choice["message"]
                 return msg, Completion(msg.get("content") or "", usage.get("prompt_tokens", 0),
-                                       usage.get("completion_tokens", 0), time.time() - t0)
+                                       usage.get("completion_tokens", 0), time.time() - t0,
+                                       choice.get("finish_reason") or "")
             except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    detail = e.read().decode(errors="replace")
+                    if "per day" in detail.lower():
+                        raise DailyLimitError(detail[:500]) from e
                 # 429 (rate limit) and 5xx are worth retrying; anything else is a bug in the request.
                 if attempt == self.retries or not (e.code == 429 or e.code >= 500):
                     raise

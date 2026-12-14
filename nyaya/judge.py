@@ -51,6 +51,6 @@ def faithfulness(claims: list[dict] | None) -> float | None:
     return sum(c["supported"] for c in claims) / len(claims)
 
 
-def judge(client: ChatClient, answer: str, excerpts: list[Passage]) -> tuple[list[dict] | None, float | None]:
-    claims = parse_judgement(client.complete(judge_messages(answer, excerpts), json_mode=True, max_tokens=800).text)
+def judge(client: ChatClient, answer: str, excerpts: list[Passage], max_tokens: int = 800) -> tuple[list[dict] | None, float | None]:
+    claims = parse_judgement(client.complete(judge_messages(answer, excerpts), json_mode=True, max_tokens=max_tokens).text)
     return claims, faithfulness(claims)

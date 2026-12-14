@@ -87,19 +87,20 @@ class Answer:
     total_seconds: float = 0.0
     steps: int = 1                                       # model calls (agent mode can take several)
     tool_calls: list[dict] = field(default_factory=list)  # agent mode: the tools it used, in order
+    finish_reason: str = ""                              # of the last model call; "length" = truncated
 
     @property
     def refused(self) -> bool:
         return self.answerable is False
 
 
-def answer_question(question: str, retriever, client: ChatClient, k: int = 6) -> Answer:
+def answer_question(question: str, retriever, client: ChatClient, k: int = 6, max_tokens: int = 600) -> Answer:
     t0 = time.time()
     passages = [p for p, _ in retriever.search(question, k)]
-    comp = client.complete(build_messages(question, passages), json_mode=True)
+    comp = client.complete(build_messages(question, passages), json_mode=True, max_tokens=max_tokens)
     reply = parse_reply(comp.text)
     shown = {p.article for p in passages}
     cites = reply["citations"]
     return Answer(question, reply["answer"], reply["answerable"], cites, [c for c in cites if c not in shown],
                   [p.id for p in passages], reply["parse_error"], comp.prompt_tokens, comp.completion_tokens,
-                  comp.seconds, time.time() - t0)
+                  comp.seconds, time.time() - t0, finish_reason=comp.finish_reason)

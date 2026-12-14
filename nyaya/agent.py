@@ -91,7 +91,7 @@ def _args(call: dict) -> dict:
 
 
 def answer_with_agent(question: str, retriever, passages: list[Passage], client: ToolChatClient,
-                      k: int = 6, max_steps: int = 5) -> Answer:
+                      k: int = 6, max_steps: int = 5, max_tokens: int = 700) -> Answer:
     t0 = time.time()
     box = Toolbox(retriever, passages)
     first = box.show([p for p, _ in retriever.search(question, k)])
@@ -107,7 +107,7 @@ def answer_with_agent(question: str, retriever, passages: list[Passage], client:
     for step in range(max_steps + 1):
         forced = step == max_steps
         choice = {"type": "function", "function": {"name": "answer"}} if forced else "auto"
-        msg, comp = client.chat(messages, tools=TOOLS, tool_choice=choice, max_tokens=700)
+        msg, comp = client.chat(messages, tools=TOOLS, tool_choice=choice, max_tokens=max_tokens)
         model_calls += 1
         ptok, ctok, llm_s = ptok + comp.prompt_tokens, ctok + comp.completion_tokens, llm_s + comp.seconds
         calls = msg.get("tool_calls") or []
@@ -141,4 +141,5 @@ def answer_with_agent(question: str, retriever, passages: list[Passage], client:
     shown_articles = {p.article for p in box.shown.values()}
     return Answer(question, str(final.get("answer", "")).strip(), final.get("answerable"), cites,
                   [c for c in cites if c not in shown_articles], list(box.shown), parse_error,
-                  ptok, ctok, llm_s, time.time() - t0, steps=model_calls, tool_calls=trace)
+                  ptok, ctok, llm_s, time.time() - t0, steps=model_calls, tool_calls=trace,
+                  finish_reason=comp.finish_reason)
